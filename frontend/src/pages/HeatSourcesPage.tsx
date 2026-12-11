@@ -68,15 +68,22 @@ export function HeatSourcesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="space-y-8">
+      <section className="flex flex-wrap items-end justify-between gap-4 border-b border-[#dcd6c8] pb-6">
+        <div className="max-w-2xl space-y-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold text-slate-900">Heat Sources</h2>
-            {data && <Badge tone="teal">{data.sources.length} total</Badge>}
+            <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#ea580c]">
+              Thermal Supply Streams
+            </span>
+            {data && <Badge tone="amber">{data.sources.length} total</Badge>}
           </div>
-          <p className="text-sm text-muted-foreground">
-            Registered industrial waste-heat streams, temperatures, and recoverable power
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#1c1f24] sm:text-4xl">
+            WASTE-HEAT STREAMS.
+            <br />
+            <span className="text-[#ea580c]">RECOVERY POTENTIAL.</span>
+          </h1>
+          <p className="text-sm text-slate-600">
+            Registered industrial waste-heat sources, operating temperatures, and recoverable thermal power (kW).
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -89,7 +96,7 @@ export function HeatSourcesPage() {
             Add Heat Source
           </Button>
         </div>
-      </div>
+      </section>
 
       {actionError && (
         <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">

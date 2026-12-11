@@ -1,6 +1,7 @@
 import { Eye, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +20,8 @@ export function FactoriesPage() {
   const [search, setSearch] = React.useState("");
   const [industryFilter, setIndustryFilter] = React.useState<string>("all");
   const [roleFilter, setRoleFilter] = React.useState<string>("all");
-  const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<Factory | null>(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
 
   const filtered = React.useMemo(() => {
@@ -33,27 +35,35 @@ export function FactoriesPage() {
     });
   }, [factories, search, industryFilter, roleFilter]);
 
-  const handleDelete = async (factory: Factory) => {
-    if (!window.confirm(`Delete "${factory.name}"? This cannot be undone.`)) return;
-    setDeletingId(factory.id);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
     setActionError(null);
     try {
-      await api.deleteFactory(factory.id);
+      await api.deleteFactory(deleteTarget.id);
+      setDeleteTarget(null);
       refetch();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to delete factory.");
     } finally {
-      setDeletingId(null);
+      setIsDeleting(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Factory Directory</h2>
-          <p className="text-sm text-muted-foreground">
-            Manage industrial park facilities, roles, coordinates, and schedules
+    <div className="space-y-8">
+      <section className="flex flex-wrap items-end justify-between gap-4 border-b border-[#dcd6c8] pb-6">
+        <div className="max-w-2xl space-y-2">
+          <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#0f766e]">
+            Facility Directory
+          </span>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#1c1f24] sm:text-4xl">
+            INDUSTRIAL FACILITIES.
+            <br />
+            <span className="text-[#0f766e]">PARK INFRASTRUCTURE.</span>
+          </h1>
+          <p className="text-sm text-slate-600">
+            Manage industrial park facilities, roles, coordinates, and operating schedules.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -66,7 +76,7 @@ export function FactoriesPage() {
             Add Factory
           </Button>
         </div>
-      </div>
+      </section>
 
       {actionError && (
         <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
@@ -197,8 +207,7 @@ export function FactoriesPage() {
                           variant="ghost"
                           size="icon"
                           aria-label={`Delete ${f.name}`}
-                          disabled={deletingId === f.id}
-                          onClick={() => handleDelete(f)}
+                          onClick={() => setDeleteTarget(f)}
                         >
                           <Trash2 className="h-4 w-4 text-rose-600" />
                         </Button>
@@ -211,6 +220,15 @@ export function FactoriesPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Delete Factory"
+        description={`Are you sure you want to delete "${deleteTarget?.name ?? ""}"? This action permanently removes the factory from the industrial park.`}
+        isConfirming={isDeleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

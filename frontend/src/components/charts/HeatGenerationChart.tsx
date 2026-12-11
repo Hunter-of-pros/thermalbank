@@ -9,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export interface FactoryHeatDatum {
   name: string;
@@ -16,31 +17,69 @@ export interface FactoryHeatDatum {
   recoverable_power_kw: number;
 }
 
-export function HeatGenerationChart({ data }: { data: FactoryHeatDatum[] }) {
+export function HeatGenerationChart({
+  data,
+  dark = false,
+}: {
+  data: FactoryHeatDatum[];
+  dark?: boolean;
+}) {
   return (
-    <Card>
+    <Card
+      className={cn(
+        dark && "border-slate-800/90 bg-slate-950/75 text-slate-100",
+      )}
+    >
       <CardHeader>
-        <CardTitle>Heat Generation by Factory</CardTitle>
-        <CardDescription>Total thermal output vs. recoverable waste heat (kW)</CardDescription>
+        <CardTitle className={cn(dark && "text-white")}>
+          Installed Heat Generation by Factory (kW)
+        </CardTitle>
+        <CardDescription className={cn(dark && "text-slate-400")}>
+          Rated thermal power output vs. recoverable waste-heat capacity (kW)
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="h-[260px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b" }} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: "#64748b" }} tickLine={false} axisLine={false} />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke={dark ? "#1e293b" : "#e2e8f0"}
+                vertical={false}
+              />
+              <XAxis
+                dataKey="name"
+                tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }}
+                tickLine={false}
+              />
+              <YAxis
+                tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }}
+                tickLine={false}
+                axisLine={false}
+                unit=" kW"
+              />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#ffffff",
-                  borderColor: "#e2e8f0",
+                  backgroundColor: dark ? "#0f172a" : "#ffffff",
+                  borderColor: dark ? "#334155" : "#e2e8f0",
+                  color: dark ? "#f8fafc" : "#0f172a",
                   borderRadius: "0.5rem",
                   fontSize: "12px",
                 }}
               />
               <Legend wrapperStyle={{ fontSize: "12px" }} />
-              <Bar dataKey="thermal_power_kw" name="Total Heat (kW)" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="recoverable_power_kw" name="Recoverable (kW)" fill="#0d9488" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="thermal_power_kw"
+                name="Total Thermal (kW)"
+                fill={dark ? "#475569" : "#94a3b8"}
+                radius={[4, 4, 0, 0]}
+              />
+              <Bar
+                dataKey="recoverable_power_kw"
+                name="Recoverable (kW)"
+                fill="#14b8a6"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
