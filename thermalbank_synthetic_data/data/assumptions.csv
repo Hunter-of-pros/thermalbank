@@ -1,0 +1,10 @@
+parameter,value,unit,notes
+data_classification,SYNTHETIC_NOT_MEASURED,label,Mandatory label; never treat as real factory measurements.
+data_source,THERMALBANK_SYNTHETIC_GENERATOR,label,Generated deterministically by generate_dataset.py.
+random_seed,42,integer,Fixed NumPy Generator seed for reproducibility.
+geographic_region,"Bengaluru, Karnataka (Fictional)",lat/lon,Simulated coordinates only; not linked to real factories.
+time_horizon,30 days (720 hours),hours,Hourly resolution starting 2026-01-01 00:00:00.
+temperature_unit,Degrees Celsius,C,All temperatures >= 0.
+thermal_power_unit,Kilowatts thermal,kW,All power and demand values >= 0.
+storage_capacity_unit,Kilowatt-hours thermal,kWh_th,Thermal energy storage capacity.
+orc_temp_threshold,150.0,C,Minimum source temperature considered for ORC candidacy in this synthetic dataset.

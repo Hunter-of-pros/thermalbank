@@ -1,0 +1,8 @@
+factory_id,industry_type,source_temperature_c,net_surplus_kw,storage_available,storage_capacity_kwh_th,orc_candidate,recommended_use,data_classification
+FAC-CEM-01,Cement,340.0,1800.0,True,4000.0,True,TES + ORC,SYNTHETIC_NOT_MEASURED
+FAC-CEM-02,Cement,260.0,1000.0,True,2500.0,True,TES + ORC,SYNTHETIC_NOT_MEASURED
+FAC-STL-01,Steel,420.0,2300.0,True,6000.0,True,TES + ORC,SYNTHETIC_NOT_MEASURED
+FAC-STL-02,Steel,310.0,1050.0,True,3000.0,True,TES + ORC,SYNTHETIC_NOT_MEASURED
+FAC-TEX-01,Textile,115.0,0.0,True,1200.0,False,TES Buffering,SYNTHETIC_NOT_MEASURED
+FAC-TEX-03,Textile,125.0,0.0,True,1500.0,False,TES Buffering,SYNTHETIC_NOT_MEASURED
+FAC-FOOD-01,Food Processing,95.0,0.0,True,1000.0,False,TES Buffering,SYNTHETIC_NOT_MEASURED
