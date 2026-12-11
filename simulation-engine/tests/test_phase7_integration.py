@@ -223,12 +223,17 @@ class TestPhase7Integration(unittest.TestCase):
         for flow in vis.flows:
             flow_totals[flow.flow_type] = flow_totals.get(flow.flow_type, 0.0) + flow.heat_flow_power_kw * duration
 
+        to_storage_pipe_losses = flow_totals.get("to_storage", 0.0) - eb.storage_charged_kwh
+        to_orc_pipe_losses = flow_totals.get("to_orc", 0.0) - eb.orc_thermal_input_kwh
+        self.assertGreater(to_storage_pipe_losses, 0.0)
+        self.assertGreater(to_orc_pipe_losses, 0.0)
+
         self.assertAlmostEqual(flow_totals.get("internal_reuse", 0.0), eb.internal_reuse_kwh, places=4)
         self.assertAlmostEqual(
-            flow_totals.get("inter_factory_transfer", 0.0), eb.transferred_heat_sent_kwh, places=4
+            flow_totals.get("inter_factory_transfer", 0.0) + to_storage_pipe_losses + to_orc_pipe_losses,
+            eb.transferred_heat_sent_kwh,
+            places=4,
         )
-        self.assertAlmostEqual(flow_totals.get("to_storage", 0.0), eb.storage_charged_kwh, places=4)
-        self.assertAlmostEqual(flow_totals.get("to_orc", 0.0), eb.orc_thermal_input_kwh, places=4)
         self.assertAlmostEqual(flow_totals.get("rejected", 0.0), eb.rejected_heat_kwh, places=4)
 
         # 3. Validate serialized payload against OpenAPI 3.1 SimulationResult schema

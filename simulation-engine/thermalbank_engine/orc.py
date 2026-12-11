@@ -36,10 +36,15 @@ def calculate_orc_effective_efficiency_pct(
     use_carnot_derating: bool = True,
 ) -> float:
     """Compute effective gross electrical efficiency (%), bounded by configured efficiency."""
+    t_src_k = source_temp_c + 273.15
+    t_nom_k = orc_config.nominal_input_temp_c + 273.15
+    t_amb_k = ambient_temp_c + 273.15
+
     if (
         not orc_config.is_enabled
         or thermal_input_kw < orc_config.min_thermal_input_kw
         or source_temp_c < orc_config.min_input_temp_c
+        or t_src_k <= t_amb_k
     ):
         return 0.0
 
@@ -47,14 +52,10 @@ def calculate_orc_effective_efficiency_pct(
     if not use_carnot_derating:
         return configured_eff_pct
 
-    t_src_k = source_temp_c + 273.15
-    t_nom_k = orc_config.nominal_input_temp_c + 273.15
-    t_amb_k = ambient_temp_c + 273.15
-
-    carnot_actual = max(0.0, 1.0 - (t_amb_k / max(t_src_k, t_amb_k + 1.0)))
+    carnot_actual = max(0.0, 1.0 - (t_amb_k / t_src_k))
     carnot_nominal = max(1e-6, 1.0 - ((25.0 + 273.15) / max(t_nom_k, 299.15)))
-    # Strictly <= 1.0 so electricity never exceeds configured efficiency allowance
-    temp_factor = float(np.clip(carnot_actual / carnot_nominal, 0.50, 1.0))
+    # Physically bounded [0.0, 1.0]: zero temperature gradient => zero Carnot factor => zero output
+    temp_factor = float(np.clip(carnot_actual / carnot_nominal, 0.0, 1.0))
 
     active_kw = float(min(max(0.0, thermal_input_kw), orc_config.max_thermal_input_kw))
     load_ratio = float(np.clip(active_kw / max(1e-6, orc_config.max_thermal_input_kw), 0.0, 1.0))
@@ -124,10 +125,13 @@ def simulate_orc_detailed(
             parasitic_loss_kwh=0.0,
         )
 
+    t_src_k = source_temp_c + 273.15
+    t_amb_k = ambient_temp_c + 273.15
     if (
         input_kw <= 1e-6
         or input_kw < orc_config.min_thermal_input_kw
         or source_temp_c < orc_config.min_input_temp_c
+        or t_src_k <= t_amb_k
     ):
         return ORCDetailedOutcome(
             summary=ORCSimulationSummaryData(

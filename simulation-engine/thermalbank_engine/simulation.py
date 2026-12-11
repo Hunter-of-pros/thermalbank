@@ -120,6 +120,7 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
     storage_charged_kwh = 0.0
     storage_discharged_kwh = 0.0
     storage_delivered_to_factory_kwh = 0.0
+    storage_discharge_pipe_losses_kwh = 0.0
     storage_losses_kwh = 0.0
     orc_thermal_input_kwh = 0.0
     electricity_generated_kwh = 0.0
@@ -183,8 +184,8 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
             remaining_demand_kw[dem.id] = req_kw
             factory_demand_kwh[fac.id] += req_kw * dt
 
-        # Per-step storage & ORC queues
-        step_storage_charge_requests: list[tuple[HeatSourceData, float]] = []
+        # Per-step storage & ORC queues: (source, sent_power_kw, dist_m, loss_frac, delivery_temp_c)
+        step_storage_charge_requests: list[tuple[HeatSourceData, float, float, float, float]] = []
         step_orc_requests: list[tuple[HeatSourceData, float]] = []
 
         def record_allocation(
@@ -290,7 +291,15 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
                             transfers_acc[t_key]["loss_kwh"] += loss_kw * dt
 
                     elif prop.target_type == "thermal_storage":
-                        step_storage_charge_requests.append((src, alloc_kw))
+                        src_fac = factory_map[src.factory_id]
+                        dist_st = euclidean_distance_3d_m(src_fac.coordinates, storage_cfg.coordinates)
+                        lf_st = compute_pipe_loss_fraction(dist_st, settings.pipe_loss_per_100m_pct)
+                        deliv_temp_st = compute_delivery_temperature_c(
+                            src.temperature_c, settings.ambient_temp_c, lf_st
+                        )
+                        if deliv_temp_st - settings.min_temp_approach_c < storage_cfg.operating_temp_c:
+                            continue
+                        step_storage_charge_requests.append((src, alloc_kw, dist_st, lf_st, deliv_temp_st))
                         remaining_source_kw[src.id] -= alloc_kw
                     elif prop.target_type == "orc_unit":
                         step_orc_requests.append((src, alloc_kw))
@@ -417,26 +426,36 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
         total_discharge_req_kw = sum(need / max(1e-6, 1.0 - lf) for _, need, _, lf in unmet_for_storage)
 
         if not request.ai_allocations:
-            # Candidate surplus sources for storage charging (first) and ORC (second)
+            # Candidate surplus sources for storage charging (requires delivery temp - approach >= operating_temp_c)
+            # and fallback to ORC for lower-temperature or overflow streams
             for src in sorted(sources, key=lambda s: -s.temperature_c):
                 surplus_kw = remaining_source_kw[src.id]
                 if surplus_kw <= 1e-9:
                     continue
-                if src.temperature_c >= storage_cfg.operating_temp_c - 60.0:
-                    step_storage_charge_requests.append((src, surplus_kw))
+                src_fac = factory_map[src.factory_id]
+                dist_st = euclidean_distance_3d_m(src_fac.coordinates, storage_cfg.coordinates)
+                lf_st = compute_pipe_loss_fraction(dist_st, settings.pipe_loss_per_100m_pct)
+                deliv_temp_st = compute_delivery_temperature_c(
+                    src.temperature_c, settings.ambient_temp_c, lf_st
+                )
+                if deliv_temp_st - settings.min_temp_approach_c >= storage_cfg.operating_temp_c:
+                    step_storage_charge_requests.append((src, surplus_kw, dist_st, lf_st, deliv_temp_st))
                 else:
                     step_orc_requests.append((src, surplus_kw))
 
-        # Execute storage charge within physical power and max_soc_pct capacity limits
-        requested_charge_kw = sum(pw for _, pw in step_storage_charge_requests)
+        # Execute storage charge within physical power and max_soc_pct capacity limits,
+        # accounting for factory -> storage pipeline losses before the storage inlet.
+        requested_tank_charge_kw = sum(
+            req_sent * max(0.0, 1.0 - lf) for _, req_sent, _, lf, _ in step_storage_charge_requests
+        )
         # Do not simultaneously charge and discharge needlessly unless AI requested explicit charging
-        effective_discharge_req_kw = 0.0 if requested_charge_kw > 1e-6 else total_discharge_req_kw
+        effective_discharge_req_kw = 0.0 if requested_tank_charge_kw > 1e-6 else total_discharge_req_kw
 
         storage_outcome = step_storage(
             storage_config=storage_cfg,
             current_energy_kwh=current_storage_energy,
             dt_hours=dt,
-            requested_charge_kw=requested_charge_kw,
+            requested_charge_kw=requested_tank_charge_kw,
             requested_discharge_kw=effective_discharge_req_kw,
         )
         current_storage_energy = storage_outcome.new_energy_kwh
@@ -444,28 +463,47 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
         storage_discharged_kwh += storage_outcome.delivered_discharge_kwh
         storage_losses_kwh += storage_outcome.total_loss_kwh
 
-        # Attribute accepted charge proportionally back to requesting sources; overflow goes to ORC/rejected
-        accepted_charge_kw = storage_outcome.accepted_charge_input_kwh / dt
-        if requested_charge_kw > 1e-9:
-            accept_ratio = min(1.0, accepted_charge_kw / requested_charge_kw)
-            for src, req_pw in step_storage_charge_requests:
-                accepted_pw = req_pw * accept_ratio
-                overflow_pw = req_pw - accepted_pw
+        # Attribute accepted tank input and pipe losses back to requesting sources; overflow goes to ORC/rejected
+        accepted_tank_kw = storage_outcome.accepted_charge_input_kwh / dt
+        if requested_tank_charge_kw > 1e-9:
+            accept_ratio = min(1.0, accepted_tank_kw / requested_tank_charge_kw)
+            for src, req_sent_pw, dist_st, lf_st, deliv_temp_st in step_storage_charge_requests:
+                accepted_sent_pw = req_sent_pw * accept_ratio
+                arriving_tank_pw = accepted_sent_pw * max(0.0, 1.0 - lf_st)
+                pipe_loss_to_st_pw = accepted_sent_pw - arriving_tank_pw
+                overflow_sent_pw = req_sent_pw - accepted_sent_pw
                 if not request.ai_allocations:
-                    remaining_source_kw[src.id] -= accepted_pw
-                if accepted_pw > 1e-9:
-                    step_source_storage_kw[src.id] += accepted_pw
+                    remaining_source_kw[src.id] -= accepted_sent_pw
+                if accepted_sent_pw > 1e-9:
+                    step_source_storage_kw[src.id] += accepted_sent_pw
+                    transferred_sent_kwh += pipe_loss_to_st_pw * dt
+                    transfer_losses_kwh += pipe_loss_to_st_pw * dt
                     src_fac = factory_map[src.factory_id]
-                    dist = euclidean_distance_3d_m(src_fac.coordinates, storage_cfg.coordinates)
                     record_allocation(
-                        src, "thermal_storage", storage_cfg.id, None, accepted_pw, storage_cfg.operating_temp_c, 0.0, dist, 0.7
+                        src,
+                        "thermal_storage",
+                        storage_cfg.id,
+                        None,
+                        accepted_sent_pw,
+                        deliv_temp_st,
+                        pipe_loss_to_st_pw,
+                        dist_st,
+                        0.7,
                     )
-                    record_flow(src_fac.id, None, storage_cfg.id, "to_storage", accepted_pw, src.temperature_c)
-                if overflow_pw > 1e-9:
-                    step_orc_requests.append((src, overflow_pw))
+                    record_flow(
+                        src_fac.id,
+                        None,
+                        storage_cfg.id,
+                        "to_storage",
+                        accepted_sent_pw,
+                        src.temperature_c,
+                        lf_st,
+                    )
+                if overflow_sent_pw > 1e-9:
+                    step_orc_requests.append((src, overflow_sent_pw))
                     if request.ai_allocations:
                         # Overflow from AI storage allocation becomes available for ORC/rejected
-                        remaining_source_kw[src.id] += overflow_pw
+                        remaining_source_kw[src.id] += overflow_sent_pw
 
         # Record storage discharge flows to factories (accounting for storage-to-factory pipe losses)
         if storage_outcome.delivered_discharge_kwh > 1e-9 and effective_discharge_req_kw > 1e-9:
@@ -477,8 +515,11 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
                 max_sent_from_storage = need_kw / max(1e-6, 1.0 - loss_frac)
                 sent_from_storage_kw = min(rem_discharge, max_sent_from_storage)
                 delivered_to_fac_kw = sent_from_storage_kw * (1.0 - loss_frac)
+                discharge_pipe_loss_kw = sent_from_storage_kw - delivered_to_fac_kw
                 rem_discharge -= sent_from_storage_kw
                 storage_delivered_to_factory_kwh += power_kw_to_energy_kwh(delivered_to_fac_kw, dt)
+                storage_discharge_pipe_losses_kwh += power_kw_to_energy_kwh(discharge_pipe_loss_kw, dt)
+                transfer_losses_kwh += power_kw_to_energy_kwh(discharge_pipe_loss_kw, dt)
                 remaining_demand_kw[dem.id] = max(0.0, remaining_demand_kw[dem.id] - delivered_to_fac_kw)
                 dst_fac = factory_map[dem.factory_id]
                 record_flow(
@@ -491,19 +532,32 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
                     loss_frac,
                 )
 
-        # 5. Route eligible remaining heat to ORC
-        orc_candidates: list[tuple[HeatSourceData, float]] = []
+        # 5. Route eligible remaining heat to ORC (accounting for factory -> ORC pipe losses & cooling)
+        orc_candidates: list[tuple[HeatSourceData, float, float, float, float]] = []
         if orc_cfg.is_enabled:
-            for src, req_pw in step_orc_requests:
-                if src.temperature_c >= orc_cfg.min_input_temp_c and req_pw > 1e-9:
-                    orc_candidates.append((src, req_pw))
+            for src, req_sent_pw in step_orc_requests:
+                if req_sent_pw <= 1e-9:
+                    continue
+                src_fac = factory_map[src.factory_id]
+                dist_orc = euclidean_distance_3d_m(src_fac.coordinates, orc_cfg.coordinates)
+                lf_orc = compute_pipe_loss_fraction(dist_orc, settings.pipe_loss_per_100m_pct)
+                deliv_temp_orc = compute_delivery_temperature_c(
+                    src.temperature_c, settings.ambient_temp_c, lf_orc
+                )
+                if deliv_temp_orc >= orc_cfg.min_input_temp_c and deliv_temp_orc > settings.ambient_temp_c:
+                    orc_candidates.append((src, req_sent_pw, dist_orc, lf_orc, deliv_temp_orc))
 
-        total_orc_cand_kw = sum(pw for _, pw in orc_candidates)
-        if total_orc_cand_kw >= orc_cfg.min_thermal_input_kw and orc_candidates:
-            weighted_temp_c = sum(s.temperature_c * pw for s, pw in orc_candidates) / total_orc_cand_kw
-            # Feed up to max_thermal_input_kw into ORC; excess stays rejected
-            orc_feed_kw = min(total_orc_cand_kw, orc_cfg.max_thermal_input_kw)
-            orc_scale = orc_feed_kw / total_orc_cand_kw
+        total_arriving_orc_kw = sum(
+            req_sent * max(0.0, 1.0 - lf) for _, req_sent, _, lf, _ in orc_candidates
+        )
+        if total_arriving_orc_kw >= orc_cfg.min_thermal_input_kw and orc_candidates:
+            weighted_temp_c = (
+                sum(deliv_t * (req_sent * max(0.0, 1.0 - lf)) for _, req_sent, _, lf, deliv_t in orc_candidates)
+                / total_arriving_orc_kw
+            )
+            # Feed up to max_thermal_input_kw into ORC evaporator; excess stays rejected
+            orc_feed_kw = min(total_arriving_orc_kw, orc_cfg.max_thermal_input_kw)
+            orc_scale = orc_feed_kw / total_arriving_orc_kw
             orc_outcome = simulate_orc_detailed(
                 orc_config=orc_cfg,
                 thermal_input_kw=orc_feed_kw,
@@ -517,17 +571,36 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
             step_electricity_kwh += orc_outcome.summary.net_electricity_kwh
             last_orc_status = orc_outcome.summary.operating_status
 
-            for src, req_pw in orc_candidates:
-                used_pw = req_pw * orc_scale
-                if used_pw > 1e-9:
-                    remaining_source_kw[src.id] = max(0.0, remaining_source_kw[src.id] - used_pw)
-                    step_source_orc_kw[src.id] += used_pw
+            for src, req_sent_pw, dist_orc, lf_orc, deliv_temp_orc in orc_candidates:
+                used_sent_pw = req_sent_pw * orc_scale
+                arriving_orc_pw = used_sent_pw * max(0.0, 1.0 - lf_orc)
+                pipe_loss_to_orc_pw = used_sent_pw - arriving_orc_pw
+                if used_sent_pw > 1e-9:
+                    remaining_source_kw[src.id] = max(0.0, remaining_source_kw[src.id] - used_sent_pw)
+                    step_source_orc_kw[src.id] += used_sent_pw
+                    transferred_sent_kwh += pipe_loss_to_orc_pw * dt
+                    transfer_losses_kwh += pipe_loss_to_orc_pw * dt
                     src_fac = factory_map[src.factory_id]
-                    dist = euclidean_distance_3d_m(src_fac.coordinates, orc_cfg.coordinates)
                     record_allocation(
-                        src, "orc_unit", orc_cfg.id, None, used_pw, weighted_temp_c, 0.0, dist, 0.6
+                        src,
+                        "orc_unit",
+                        orc_cfg.id,
+                        None,
+                        used_sent_pw,
+                        deliv_temp_orc,
+                        pipe_loss_to_orc_pw,
+                        dist_orc,
+                        0.6,
                     )
-                    record_flow(src_fac.id, None, orc_cfg.id, "to_orc", used_pw, src.temperature_c)
+                    record_flow(
+                        src_fac.id,
+                        None,
+                        orc_cfg.id,
+                        "to_orc",
+                        used_sent_pw,
+                        src.temperature_c,
+                        lf_orc,
+                    )
 
         # 6. Any unallocated recoverable heat is rejected to ambient (verified against double-allocation)
         for src in sources:
@@ -647,7 +720,11 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
         energy_savings_usd=energy_savings_usd,
         co2_avoided_kg=co2_avoided_kg,
     )
-    verified_balance = verify_energy_balance(raw_balance)
+    verified_balance = verify_energy_balance(
+        raw_balance,
+        storage_delivered_to_factory_kwh=storage_delivered_to_factory_kwh,
+        storage_discharge_pipe_losses_kwh=storage_discharge_pipe_losses_kwh,
+    )
 
     final_fill_pct = float(np.clip((current_storage_energy / cap) * 100.0, 0.0, 100.0))
     storage_summary = StorageSimulationSummaryData(

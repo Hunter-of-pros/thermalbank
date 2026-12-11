@@ -891,5 +891,347 @@ class TestPhase3SimulationEdgeCases(unittest.TestCase):
         )
 
 
+class TestPhase8BPhysicsCorrections(unittest.TestCase):
+    def _settings(self, duration_hours: float = 4.0, ambient_temp_c: float = 28.0) -> SimulationSettingsData:
+        return SimulationSettingsData(
+            duration_hours=duration_hours,
+            timestep_hours=1.0,
+            ambient_temp_c=ambient_temp_c,
+            internal_reuse_priority_pct=100.0,
+            pipe_loss_per_100m_pct=1.5,
+            min_temp_approach_c=15.0,
+            electricity_price_usd_per_kwh=0.12,
+            fuel_price_usd_per_kwh_thermal=0.05,
+            co2_emission_factor_kg_per_kwh_thermal=0.22,
+            co2_emission_factor_kg_per_kwh_electric=0.45,
+            optimization_mode="rule_based",
+        )
+
+    def test_phase1_storage_rejects_colder_source_and_accepts_sufficiently_hot_source(self) -> None:
+        fac = FactoryData(
+            id=uuid4(),
+            name="Producer",
+            factory_type="cement",
+            role="producer",
+            coordinates=CoordinatesData(100.0, 0.0, 0.0),
+            operating_schedule=OperatingScheduleData(0, 24, 7, 1.0),
+            is_active=True,
+        )
+        storage = StorageConfigurationData(
+            id=uuid4(),
+            name="320C Molten Salt",
+            medium="molten_salt",
+            capacity_kwh=10000.0,
+            initial_energy_kwh=4000.0,
+            min_soc_pct=10.0,
+            max_soc_pct=95.0,
+            max_charge_power_kw=2000.0,
+            max_discharge_power_kw=2000.0,
+            charge_efficiency_pct=94.0,
+            discharge_efficiency_pct=92.0,
+            hourly_loss_pct=0.0,
+            operating_temp_c=320.0,
+            coordinates=CoordinatesData(0.0, 0.0, 0.0),
+        )
+        disabled_orc = ORCConfigurationData(
+            id=uuid4(),
+            name="Disabled ORC",
+            working_fluid="r245fa",
+            min_input_temp_c=120.0,
+            nominal_input_temp_c=220.0,
+            min_thermal_input_kw=100.0,
+            max_thermal_input_kw=1500.0,
+            electrical_efficiency_pct=16.5,
+            parasitic_load_pct=6.0,
+            is_enabled=False,
+            coordinates=CoordinatesData(50.0, 0.0, 0.0),
+        )
+
+        colder_src = HeatSourceData(
+            id=uuid4(),
+            factory_id=fac.id,
+            name="265C Source",
+            source_type="kiln_exhaust",
+            thermal_power_kw=1500.0,
+            recoverable_power_kw=1000.0,
+            temperature_c=265.0,
+            min_recoverable_temp_c=110.0,
+            availability_factor=1.0,
+            is_active=True,
+        )
+        res_cold = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Phase1 Cold Source 265C vs 320C",
+                factories=[fac],
+                heat_sources=[colder_src],
+                heat_demands=[],
+                storage_config=storage,
+                orc_config=disabled_orc,
+                settings=self._settings(duration_hours=4.0),
+                include_visualization=False,
+            )
+        )
+        self.assertTrue(res_cold.energy_balance.is_balanced)
+        self.assertAlmostEqual(res_cold.energy_balance.storage_charged_kwh, 0.0, places=6)
+        self.assertAlmostEqual(res_cold.energy_balance.rejected_heat_kwh, 4000.0, places=6)
+
+        # Hot source: 360 C at 100 m -> 1.5% loss => deliv ~357.51 C, minus 15 C = 342.51 C >= 320 C
+        hotter_src = HeatSourceData(
+            id=uuid4(),
+            factory_id=fac.id,
+            name="360C Source",
+            source_type="kiln_exhaust",
+            thermal_power_kw=1500.0,
+            recoverable_power_kw=1000.0,
+            temperature_c=360.0,
+            min_recoverable_temp_c=110.0,
+            availability_factor=1.0,
+            is_active=True,
+        )
+        res_hot = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Phase1 Hot Source 360C vs 320C",
+                factories=[fac],
+                heat_sources=[hotter_src],
+                heat_demands=[],
+                storage_config=storage,
+                orc_config=disabled_orc,
+                settings=self._settings(duration_hours=4.0),
+                include_visualization=False,
+            )
+        )
+        self.assertTrue(res_hot.energy_balance.is_balanced)
+        # Expected independent loss: 4000 kWh * 1.5% = 60 kWh pipe loss; 3940 kWh arrives at tank
+        self.assertAlmostEqual(res_hot.energy_balance.transfer_losses_kwh, 60.0, places=4)
+        self.assertAlmostEqual(res_hot.energy_balance.storage_charged_kwh, 3940.0, places=4)
+        self.assertAlmostEqual(res_hot.energy_balance.rejected_heat_kwh, 0.0, places=4)
+
+    def test_phase2_orc_thermodynamic_feasibility_against_ambient_and_min_temp(self) -> None:
+        orc = ORCConfigurationData(
+            id=uuid4(),
+            name="Test ORC",
+            working_fluid="r245fa",
+            min_input_temp_c=40.0,
+            nominal_input_temp_c=220.0,
+            min_thermal_input_kw=100.0,
+            max_thermal_input_kw=2000.0,
+            electrical_efficiency_pct=16.5,
+            parasitic_load_pct=6.0,
+            is_enabled=True,
+            coordinates=CoordinatesData(0.0, 0.0, 0.0),
+        )
+        # 1. Source temperature below ambient (45 C < 50 C)
+        below = simulate_orc_detailed(orc, thermal_input_kw=500.0, source_temp_c=45.0, duration_hours=2.0, ambient_temp_c=50.0)
+        self.assertEqual(below.summary.operating_status, "standby")
+        self.assertEqual(below.summary.net_electricity_kwh, 0.0)
+        self.assertAlmostEqual(below.summary.rejected_heat_kwh, 1000.0)
+
+        # 2. Source temperature equal to ambient (50 C == 50 C)
+        equal = simulate_orc_detailed(orc, thermal_input_kw=500.0, source_temp_c=50.0, duration_hours=2.0, ambient_temp_c=50.0)
+        self.assertEqual(equal.summary.operating_status, "standby")
+        self.assertEqual(equal.summary.net_electricity_kwh, 0.0)
+        self.assertAlmostEqual(equal.summary.rejected_heat_kwh, 1000.0)
+
+        # 3. Source above ambient (100 C > 28 C) but below min_input_temp_c (135 C)
+        orc_135 = ORCConfigurationData(
+            id=orc.id,
+            name=orc.name,
+            working_fluid=orc.working_fluid,
+            min_input_temp_c=135.0,
+            nominal_input_temp_c=220.0,
+            min_thermal_input_kw=100.0,
+            max_thermal_input_kw=2000.0,
+            electrical_efficiency_pct=16.5,
+            parasitic_load_pct=6.0,
+            is_enabled=True,
+            coordinates=orc.coordinates,
+        )
+        below_min = simulate_orc_detailed(orc_135, thermal_input_kw=500.0, source_temp_c=100.0, duration_hours=2.0, ambient_temp_c=28.0)
+        self.assertEqual(below_min.summary.operating_status, "standby")
+        self.assertEqual(below_min.summary.net_electricity_kwh, 0.0)
+        self.assertAlmostEqual(below_min.summary.rejected_heat_kwh, 1000.0)
+
+        # 4. Valid operating temperature (220 C >= 135 C > 28 C)
+        valid = simulate_orc_detailed(orc_135, thermal_input_kw=500.0, source_temp_c=220.0, duration_hours=2.0, ambient_temp_c=28.0)
+        self.assertEqual(valid.summary.operating_status, "generating")
+        self.assertGreater(valid.summary.net_electricity_kwh, 0.0)
+        self.assertAlmostEqual(valid.summary.net_electricity_kwh + valid.summary.rejected_heat_kwh, 1000.0)
+
+    def test_phase3_pipeline_losses_on_to_orc_and_from_storage(self) -> None:
+        prod = FactoryData(
+            id=uuid4(),
+            name="Prod",
+            factory_type="cement",
+            role="producer",
+            coordinates=CoordinatesData(0.0, 0.0, 0.0),
+            operating_schedule=OperatingScheduleData(0, 24, 7, 1.0),
+            is_active=True,
+        )
+        cons = FactoryData(
+            id=uuid4(),
+            name="Cons",
+            factory_type="textile",
+            role="consumer",
+            coordinates=CoordinatesData(200.0, 0.0, 0.0),
+            operating_schedule=OperatingScheduleData(0, 24, 7, 1.0),
+            is_active=True,
+        )
+        storage = StorageConfigurationData(
+            id=uuid4(),
+            name="TES",
+            medium="molten_salt",
+            capacity_kwh=10000.0,
+            initial_energy_kwh=5000.0,
+            min_soc_pct=10.0,
+            max_soc_pct=95.0,
+            max_charge_power_kw=2000.0,
+            max_discharge_power_kw=2000.0,
+            charge_efficiency_pct=94.0,
+            discharge_efficiency_pct=92.0,
+            hourly_loss_pct=0.0,
+            operating_temp_c=320.0,
+            coordinates=CoordinatesData(100.0, 0.0, 0.0),  # 100 m from Cons
+        )
+        orc = ORCConfigurationData(
+            id=uuid4(),
+            name="ORC",
+            working_fluid="r245fa",
+            min_input_temp_c=120.0,
+            nominal_input_temp_c=220.0,
+            min_thermal_input_kw=100.0,
+            max_thermal_input_kw=5000.0,
+            electrical_efficiency_pct=16.5,
+            parasitic_load_pct=6.0,
+            is_enabled=True,
+            coordinates=CoordinatesData(200.0, 0.0, 0.0),  # 200 m from Prod
+        )
+
+        # A. Factory -> ORC over 200 m at 1.5%/100m = 3.0% loss (source 240 C cannot charge 320 C storage)
+        src_orc = HeatSourceData(
+            id=uuid4(),
+            factory_id=prod.id,
+            name="Mid Grade",
+            source_type="kiln_exhaust",
+            thermal_power_kw=1500.0,
+            recoverable_power_kw=1000.0,
+            temperature_c=240.0,
+            min_recoverable_temp_c=100.0,
+            availability_factor=1.0,
+            is_active=True,
+        )
+        res_orc = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Phase3 Factory to ORC Loss",
+                factories=[prod],
+                heat_sources=[src_orc],
+                heat_demands=[],
+                storage_config=storage,
+                orc_config=orc,
+                settings=self._settings(duration_hours=2.0),
+                include_visualization=False,
+            )
+        )
+        # Sent = 2000 kWh; 3% pipe loss = 60 kWh; ORC evaporator receives 1940 kWh
+        self.assertTrue(res_orc.energy_balance.is_balanced)
+        self.assertAlmostEqual(res_orc.energy_balance.transfer_losses_kwh, 60.0, places=4)
+        self.assertAlmostEqual(res_orc.energy_balance.orc_thermal_input_kwh, 1940.0, places=4)
+        self.assertAlmostEqual(res_orc.energy_balance.transferred_heat_sent_kwh, 60.0, places=4)
+
+        # B. Storage -> Factory over 100 m at 1.5%/100m = 1.5% loss (tank dispatchable = 4000 kWh, discharge_eff = 92%)
+        dem = HeatDemandData(
+            id=uuid4(),
+            factory_id=cons.id,
+            name="Demand",
+            process_type="dyeing",
+            required_power_kw=1000.0,
+            required_temperature_c=150.0,
+            priority=1,
+        )
+        res_dis = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Phase3 TES Discharge Pipe Loss",
+                factories=[prod, cons],
+                heat_sources=[],
+                heat_demands=[dem],
+                storage_config=storage,
+                orc_config=orc,
+                settings=self._settings(duration_hours=4.0),
+                include_visualization=False,
+            )
+        )
+        eb_dis = res_dis.energy_balance
+        # Withdrawn = 4000 kWh -> storage conversion loss = 320 kWh -> discharged into pipe = 3680 kWh
+        # Discharge pipe loss = 3680 * 0.015 = 55.2 kWh -> factory delivered = 3624.8 kWh
+        self.assertTrue(eb_dis.is_balanced)
+        self.assertAlmostEqual(eb_dis.storage_discharged_kwh, 3680.0, places=4)
+        self.assertAlmostEqual(eb_dis.storage_losses_kwh, 320.0, places=4)
+        self.assertAlmostEqual(eb_dis.storage_net_delta_kwh, -4000.0, places=4)
+        self.assertAlmostEqual(eb_dis.transfer_losses_kwh, 55.2, places=4)
+        self.assertAlmostEqual(eb_dis.energy_savings_usd, 3624.8 * 0.05, places=4)
+
+    def test_phase4_verify_energy_balance_catches_all_subsection_violations(self) -> None:
+        base = EnergyBalanceData(
+            total_waste_heat_kwh=1000.0,
+            total_recoverable_heat_kwh=800.0,
+            unrecoverable_heat_kwh=200.0,
+            internal_reuse_kwh=300.0,
+            transferred_heat_sent_kwh=200.0,
+            transferred_heat_delivered_kwh=190.0,
+            transfer_losses_kwh=10.0,
+            storage_charged_kwh=150.0,
+            storage_discharged_kwh=0.0,
+            storage_losses_kwh=5.0,
+            storage_net_delta_kwh=145.0,
+            orc_thermal_input_kwh=100.0,
+            electricity_generated_kwh=18.0,
+            orc_rejected_heat_kwh=82.0,
+            rejected_heat_kwh=50.0,
+            conservation_residual_kwh=0.0,
+            is_balanced=True,
+            energy_savings_usd=50.0,
+            co2_avoided_kg=120.0,
+        )
+        self.assertTrue(verify_energy_balance(base).is_balanced)
+
+        # 1. Waste heat != recoverable + unrecoverable
+        with self.assertRaisesRegex(ValueError, "Waste heat conservation"):
+            verify_energy_balance(EnergyBalanceData(**{**base.__dict__, "unrecoverable_heat_kwh": 100.0}))
+
+        # 4. Storage tank delta mismatch
+        with self.assertRaisesRegex(ValueError, "Storage tank conservation"):
+            verify_energy_balance(EnergyBalanceData(**{**base.__dict__, "storage_net_delta_kwh": 999.0}))
+
+        # 5. Storage discharge vs delivered + discharge_pipe_loss mismatch
+        dis_eb = EnergyBalanceData(
+            **{
+                **base.__dict__,
+                "storage_discharged_kwh": 100.0,
+                "transfer_losses_kwh": 12.0,
+                "storage_net_delta_kwh": 45.0,
+            }
+        )
+        self.assertTrue(
+            verify_energy_balance(
+                dis_eb,
+                storage_delivered_to_factory_kwh=98.0,
+                storage_discharge_pipe_losses_kwh=2.0,
+            ).is_balanced
+        )
+        with self.assertRaisesRegex(ValueError, "Storage discharge conservation"):
+            verify_energy_balance(
+                dis_eb,
+                storage_delivered_to_factory_kwh=90.0,
+                storage_discharge_pipe_losses_kwh=2.0,
+            )
+
+        # 6. ORC input != electricity + orc_rejected_heat
+        with self.assertRaisesRegex(ValueError, "ORC conservation"):
+            verify_energy_balance(EnergyBalanceData(**{**base.__dict__, "orc_rejected_heat_kwh": 50.0}))
+
+
 if __name__ == "__main__":
     unittest.main()
