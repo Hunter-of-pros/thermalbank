@@ -169,7 +169,6 @@ def seed_database(db: Session) -> None:
                 max_thermal_input_kw=1500.0,
                 electrical_efficiency_pct=16.5,
                 parasitic_load_pct=6.0,
-                cooling_temp_c=35.0,
                 coordinates={"x_m": 30.0, "y_m": 0.0, "z_m": -20.0, "latitude": 23.0222, "longitude": 72.5733},
                 is_enabled=True,
             )

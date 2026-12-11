@@ -117,7 +117,6 @@ class ORCConfigModel(Base):
     max_thermal_input_kw: Mapped[float] = mapped_column(Float, nullable=False)
     electrical_efficiency_pct: Mapped[float] = mapped_column(Float, nullable=False)
     parasitic_load_pct: Mapped[float] = mapped_column(Float, nullable=False)
-    cooling_temp_c: Mapped[float] = mapped_column(Float, nullable=False)
     coordinates: Mapped[dict] = mapped_column(JSON, nullable=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)

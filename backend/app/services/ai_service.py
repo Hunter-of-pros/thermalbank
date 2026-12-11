@@ -33,49 +33,63 @@ if _AI_ENGINE_DIR not in sys.path:
     sys.path.insert(0, _AI_ENGINE_DIR)
 
 
-def _load_active_entities(db: Session) -> tuple[list[dict], list[dict], list[dict], dict | None, dict | None]:
+def _load_active_entities(db: Session, factory_ids: list[UUID] | None = None):
+    from contracts import FactoryData, HeatDemandData, HeatSourceData
+
+    f_stmt = select(FactoryModel).where(FactoryModel.is_active.is_(True))
+    if factory_ids:
+        f_stmt = f_stmt.where(FactoryModel.id.in_(factory_ids))
+    f_rows = db.scalars(f_stmt).all()
+    active_f_ids = {f.id for f in f_rows}
+
     factories = [
-        {
-            "id": str(f.id),
-            "name": f.name,
-            "factory_type": f.factory_type,
-            "role": f.role,
-            "coordinates": f.coordinates,
-            "operating_schedule": f.operating_schedule,
-            "is_active": f.is_active,
-        }
-        for f in db.scalars(select(FactoryModel).where(FactoryModel.is_active.is_(True))).all()
+        FactoryData(
+            id=f.id,
+            name=f.name,
+            factory_type=f.factory_type,
+            role=f.role,
+            coordinates=f.coordinates,
+            is_active=f.is_active,
+        )
+        for f in f_rows
     ]
+
+    s_rows = db.scalars(select(HeatSourceModel).where(HeatSourceModel.is_active.is_(True))).all()
     sources = [
-        {
-            "id": str(s.id),
-            "factory_id": str(s.factory_id),
-            "name": s.name,
-            "source_type": s.source_type,
-            "thermal_power_kw": s.thermal_power_kw,
-            "recoverable_power_kw": s.recoverable_power_kw,
-            "temperature_c": s.temperature_c,
-            "min_recoverable_temp_c": s.min_recoverable_temp_c,
-            "availability_factor": s.availability_factor,
-            "is_active": s.is_active,
-        }
-        for s in db.scalars(select(HeatSourceModel).where(HeatSourceModel.is_active.is_(True))).all()
+        HeatSourceData(
+            id=s.id,
+            factory_id=s.factory_id,
+            name=s.name,
+            source_type=s.source_type,
+            thermal_power_kw=s.thermal_power_kw,
+            recoverable_power_kw=s.recoverable_power_kw,
+            temperature_c=s.temperature_c,
+            min_recoverable_temp_c=s.min_recoverable_temp_c,
+            availability_factor=s.availability_factor,
+            is_active=s.is_active,
+        )
+        for s in s_rows
+        if not factory_ids or s.factory_id in active_f_ids
     ]
+
+    d_rows = db.scalars(select(HeatDemandModel).where(HeatDemandModel.is_active.is_(True))).all()
     demands = [
-        {
-            "id": str(d.id),
-            "factory_id": str(d.factory_id),
-            "name": d.name,
-            "process_type": d.process_type,
-            "required_power_kw": d.required_power_kw,
-            "required_temperature_c": d.required_temperature_c,
-            "max_temperature_c": d.max_temperature_c,
-            "priority": d.priority,
-            "flexible": d.flexible,
-            "is_active": d.is_active,
-        }
-        for d in db.scalars(select(HeatDemandModel).where(HeatDemandModel.is_active.is_(True))).all()
+        HeatDemandData(
+            id=d.id,
+            factory_id=d.factory_id,
+            name=d.name,
+            process_type=d.process_type,
+            required_power_kw=d.required_power_kw,
+            required_temperature_c=d.required_temperature_c,
+            max_temperature_c=d.max_temperature_c,
+            priority=d.priority,
+            flexible=d.flexible,
+            is_active=d.is_active,
+        )
+        for d in d_rows
+        if not factory_ids or d.factory_id in active_f_ids
     ]
+
     storage = db.scalar(select(StorageConfigModel).limit(1))
     orc = db.scalar(select(ORCConfigModel).limit(1))
     storage_dict = (
@@ -85,20 +99,23 @@ def _load_active_entities(db: Session) -> tuple[list[dict], list[dict], list[dic
             "medium": storage.medium,
             "capacity_kwh": storage.capacity_kwh,
             "operating_temp_c": storage.operating_temp_c,
+            "max_charge_power_kw": storage.max_charge_power_kw,
+            "max_discharge_power_kw": storage.max_discharge_power_kw,
         }
         if storage
-        else None
+        else {}
     )
     orc_dict = (
         {
             "id": str(orc.id),
             "name": orc.name,
             "min_input_temp_c": orc.min_input_temp_c,
+            "min_thermal_input_kw": orc.min_thermal_input_kw,
             "max_thermal_input_kw": orc.max_thermal_input_kw,
             "electrical_efficiency_pct": orc.electrical_efficiency_pct,
         }
         if orc
-        else None
+        else {}
     )
     return factories, sources, demands, storage_dict, orc_dict
 
@@ -112,14 +129,15 @@ def match_heat_service(db: Session, payload: AIMatchRequest) -> AIMatchResult:
             detail={"error_code": "AI_ENGINE_UNAVAILABLE", "message": f"AI engine import failed: {exc}"},
         ) from exc
 
-    factories, sources, demands, _, _ = _load_active_entities(db)
+    factories, sources, demands, _, _ = _load_active_entities(db, payload.factory_ids)
     try:
         result = match_heat_sources_and_demands(
             factories=factories,
             heat_sources=sources,
             heat_demands=demands,
-            min_compatibility_score=payload.min_compatibility_score,
+            min_temp_approach_c=payload.min_temp_approach_c,
             max_distance_m=payload.max_distance_m,
+            pipe_loss_per_100m_pct=payload.pipe_loss_per_100m_pct,
         )
     except NotImplementedError as exc:
         raise HTTPException(
@@ -138,16 +156,16 @@ def optimize_allocation_service(db: Session, payload: AIOptimizeRequest) -> AIOp
             detail={"error_code": "AI_ENGINE_UNAVAILABLE", "message": f"AI engine import failed: {exc}"},
         ) from exc
 
-    factories, sources, demands, storage, orc = _load_active_entities(db)
+    factories, sources, demands, storage, orc = _load_active_entities(db, payload.factory_ids)
     try:
         result = optimize_heat_allocation(
             factories=factories,
             heat_sources=sources,
             heat_demands=demands,
-            storage=storage,
-            orc=orc,
-            optimization_mode=payload.optimization_mode,
-            duration_hours=payload.duration_hours,
+            storage_config=storage,
+            orc_config=orc,
+            settings=payload.simulation_settings.model_dump(mode="json"),
+            objective=payload.objective,
         )
     except NotImplementedError as exc:
         raise HTTPException(
@@ -166,14 +184,18 @@ def forecast_heat_demand_service(db: Session, payload: AIForecastRequest) -> For
             detail={"error_code": "AI_ENGINE_UNAVAILABLE", "message": f"AI engine import failed: {exc}"},
         ) from exc
 
-    factories, sources, demands, _, _ = _load_active_entities(db)
+    factories, _, demands, _, _ = _load_active_entities(db, [payload.factory_id])
+    if not factories:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "FACTORY_NOT_FOUND", "message": f"Factory {payload.factory_id} not found."},
+        )
     try:
         result = forecast_heat_demand(
-            factories=factories,
-            heat_sources=sources,
-            heat_demands=demands,
+            factory=factories[0],
+            demands=demands,
             horizon_hours=payload.horizon_hours,
-            factory_id=str(payload.factory_id) if payload.factory_id else None,
+            demand_id=payload.demand_id,
         )
     except NotImplementedError as exc:
         raise HTTPException(
@@ -206,16 +228,14 @@ def list_recommendations_service(
             )
         sim_payload = run_record.result_payload
 
-    factories, sources, demands, storage, orc = _load_active_entities(db)
+    factories, sources, demands, _, _ = _load_active_entities(db)
     try:
         recs = generate_recommendations(
             factories=factories,
             heat_sources=sources,
             heat_demands=demands,
-            storage=storage,
-            orc=orc,
             simulation_result=sim_payload,
-            category=category,
+            category_filter=category,
         )
     except NotImplementedError as exc:
         raise HTTPException(

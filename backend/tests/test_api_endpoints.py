@@ -89,3 +89,58 @@ def test_factory_heat_source_and_demand_crud() -> None:
         assert client.delete(f"/api/v1/heat-sources/{source_id}").status_code == 204
         assert client.delete(f"/api/v1/factories/{factory_id}").status_code == 204
         assert client.get(f"/api/v1/factories/{factory_id}").status_code == 404
+
+
+def test_ai_and_simulation_endpoints() -> None:
+    with TestClient(app) as client:
+        factories = client.get("/api/v1/factories").json()
+        assert len(factories) >= 1
+        factory_id = factories[0]["id"]
+
+        sim_cfg = {
+            "duration_hours": 24,
+            "timestep_hours": 1.0,
+            "ambient_temp_c": 25.0,
+            "optimization_mode": "cost_minimization",
+            "enable_storage": True,
+            "enable_orc": True,
+            "internal_reuse_priority_pct": 80.0,
+            "pipe_loss_per_100m_pct": 1.5,
+            "min_temp_approach_c": 10.0,
+            "electricity_price_usd_per_kwh": 0.12,
+            "fuel_price_usd_per_kwh_thermal": 0.05,
+            "co2_emission_factor_kg_per_kwh_thermal": 0.202,
+            "co2_emission_factor_kg_per_kwh_electric": 0.45,
+        }
+
+        match_res = client.post(
+            "/api/v1/ai/match-heat",
+            json={"min_temp_approach_c": 10, "max_distance_m": 1000, "pipe_loss_per_100m_pct": 1.5},
+        )
+        assert match_res.status_code == 200
+        assert "matches" in match_res.json()
+
+        opt_res = client.post(
+            "/api/v1/ai/optimize-allocation",
+            json={"simulation_settings": sim_cfg, "objective": "maximize_savings"},
+        )
+        assert opt_res.status_code == 200
+        assert opt_res.json()["solver_status"] == "feasible"
+
+        fc_res = client.post(
+            "/api/v1/ai/forecast",
+            json={"factory_id": factory_id, "horizon_hours": 24},
+        )
+        assert fc_res.status_code == 200
+        assert len(fc_res.json()["points"]) == 24
+
+        rec_res = client.get("/api/v1/recommendations")
+        assert rec_res.status_code == 200
+        assert len(rec_res.json()) >= 1
+
+        sim_res = client.post(
+            "/api/v1/simulation/run",
+            json={"scenario_name": "Pytest Run", "settings": sim_cfg},
+        )
+        assert sim_res.status_code == 200
+        assert sim_res.json()["status"] == "completed"
