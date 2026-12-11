@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type {
   ORCOperatingStatus,
+  VisualizationFlow,
   VisualizationFlowStatus,
   VisualizationFlowType,
 } from "../types";
@@ -8,7 +9,18 @@ import type {
 /**
  * Deterministic visual encoding helpers for 3D rendering.
  * Consumes VisualizationData fields directly; performs zero thermal calculations.
+ *
+ * Visual Scaling Rule:
+ * - Pipe radius (m): `0.45 + min(1.6, sqrt(power_kw) * 0.032)`
+ * - Particle speed (curve cycles/sec): `0` if idle or `power_kw <= 0.1`,
+ *   otherwise `0.12 + min(0.65, sqrt(power_kw) * 0.012)`
  */
+
+export function isFlowActive(
+  flow: Pick<VisualizationFlow, "flow_status" | "heat_flow_power_kw">,
+): boolean {
+  return flow.flow_status !== "idle" && flow.heat_flow_power_kw > 0.1;
+}
 
 export function temperatureToHexColor(temperatureC: number): string {
   if (temperatureC >= 350) return "#ff3b1f"; // High-grade heat
@@ -21,7 +33,11 @@ export function temperatureToHexColor(temperatureC: number): string {
 export function flowTypeColor(
   flowType: VisualizationFlowType,
   temperatureC: number,
+  flowStatus: VisualizationFlowStatus = "active",
 ): string {
+  if (flowStatus === "idle") {
+    return "#475569"; // Inactive / unavailable connection
+  }
   switch (flowType) {
     case "rejected":
       return "#94a3b8";
@@ -39,17 +55,31 @@ export function flowTypeColor(
   }
 }
 
+/**
+ * Thermal carrier particle color: warm orange/yellow for forward heat transfer,
+ * cool blue for low-temperature/return loops, muted gray for rejected heat.
+ */
+export function flowParticleColor(
+  flowType: VisualizationFlowType,
+  temperatureC: number,
+): string {
+  if (flowType === "rejected") return "#cbd5e1";
+  if (flowType === "from_storage" || temperatureC < 120) return "#38bdf8";
+  if (temperatureC >= 300) return "#fbbf24"; // High-temp yellow-gold
+  return "#fb923c"; // Warm orange heat pulse
+}
+
 export function flowStatusEmissiveIntensity(status: VisualizationFlowStatus): number {
   switch (status) {
     case "active":
-      return 1.1;
+      return 1.25;
     case "congested":
-      return 1.6;
+      return 1.75;
     case "loss_warning":
-      return 1.4;
+      return 1.5;
     case "idle":
     default:
-      return 0.2;
+      return 0.0;
   }
 }
 
@@ -63,9 +93,13 @@ export function flowPowerToPipeRadius(powerKw: number): number {
 
 /**
  * Particle velocity (curve progress per second) scales monotonically with heat_flow_power_kw.
+ * Returns 0 when flow_status is "idle" or power <= 0.1 kW.
  */
-export function flowPowerToParticleSpeed(powerKw: number): number {
-  if (powerKw <= 0.1) return 0;
+export function flowPowerToParticleSpeed(
+  powerKw: number,
+  flowStatus: VisualizationFlowStatus = "active",
+): number {
+  if (flowStatus === "idle" || powerKw <= 0.1) return 0;
   return 0.12 + Math.min(0.65, Math.sqrt(powerKw) * 0.012);
 }
 
@@ -87,9 +121,14 @@ export function buildElevatedPipeCurve(
   source: { x_m: number; y_m: number; z_m: number },
   destination: { x_m: number; y_m: number; z_m: number },
   archHeight = 7.5,
+  lateralOffset = 0,
 ): THREE.CatmullRomCurve3 {
-  const start = new THREE.Vector3(source.x_m, source.y_m + 5, source.z_m);
-  const end = new THREE.Vector3(destination.x_m, destination.y_m + 5, destination.z_m);
+  const start = new THREE.Vector3(source.x_m + lateralOffset, source.y_m + 5, source.z_m + lateralOffset);
+  const end = new THREE.Vector3(
+    destination.x_m + lateralOffset,
+    destination.y_m + 5,
+    destination.z_m + lateralOffset,
+  );
   const mid = start.clone().lerp(end, 0.5);
   const dist = start.distanceTo(end);
   mid.y += Math.min(24, archHeight + dist * 0.04);

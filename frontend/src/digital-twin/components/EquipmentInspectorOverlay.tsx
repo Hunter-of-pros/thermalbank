@@ -8,7 +8,7 @@ interface EquipmentInspectorOverlayProps {
 }
 
 /**
- * HUD overlay displaying inspected factory, storage, or ORC metrics
+ * HUD overlay displaying inspected factory, HX, pipe, storage, or ORC metrics
  * directly from VisualizationData (never invented locally).
  */
 export function EquipmentInspectorOverlay({
@@ -20,6 +20,11 @@ export function EquipmentInspectorOverlay({
   const selectedFactory =
     (inspected?.kind === "factory" || inspected?.kind === "heat_exchanger") && visualization
       ? visualization.factories.find((f) => f.factory_id === inspected.factoryId) ?? null
+      : null;
+
+  const selectedFlow =
+    inspected?.kind === "pipe" && visualization
+      ? visualization.flows.find((fl) => fl.flow_id === inspected.flowId) ?? null
       : null;
 
   const relatedFlows =
@@ -76,7 +81,7 @@ export function EquipmentInspectorOverlay({
         {visualization && inspected && (
           <div
             style={{
-              width: "290px",
+              width: "300px",
               background: "rgba(15, 23, 42, 0.92)",
               border: "1px solid rgba(56, 189, 248, 0.45)",
               borderRadius: "10px",
@@ -93,9 +98,11 @@ export function EquipmentInspectorOverlay({
                   ? selectedFactory.name
                   : inspected.kind === "heat_exchanger"
                     ? `${inspected.label} — Heat Exchanger`
-                    : inspected.kind === "storage"
-                      ? "Thermal Storage Bank"
-                      : "ORC Power Unit"}
+                    : inspected.kind === "pipe"
+                      ? "Insulated Heat Pipe"
+                      : inspected.kind === "storage"
+                        ? "Thermal Storage Bank"
+                        : "ORC Power Unit"}
               </strong>
               <button
                 type="button"
@@ -127,11 +134,20 @@ export function EquipmentInspectorOverlay({
                     <div style={{ fontWeight: 600, color: "#f8fafc" }}>Connected Flows:</div>
                     {relatedFlows.slice(0, 5).map((fl) => (
                       <div key={fl.flow_id} style={{ fontSize: "11px" }}>
-                        • {fl.flow_type}: {fl.heat_flow_power_kw.toFixed(1)} kW ({fl.temperature_c.toFixed(0)}°C)
+                        • {fl.flow_type} [{fl.flow_status}]: {fl.heat_flow_power_kw.toFixed(1)} kW ({fl.temperature_c.toFixed(0)}°C)
                       </div>
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {inspected.kind === "pipe" && selectedFlow && (
+              <div style={{ marginTop: "8px", lineHeight: 1.55, color: "#cbd5e1" }}>
+                <div>Flow Type: {selectedFlow.flow_type}</div>
+                <div>Status: {selectedFlow.flow_status}</div>
+                <div>Thermal Power: {selectedFlow.heat_flow_power_kw.toFixed(1)} kW</div>
+                <div>Temperature: {selectedFlow.temperature_c.toFixed(1)} °C</div>
               </div>
             )}
 
@@ -176,11 +192,11 @@ export function EquipmentInspectorOverlay({
         }}
       >
         <span>🟢 Internal Reuse</span>
-        <span>🟠 Inter-Factory / Charge</span>
-        <span>🔵 Storage Discharge</span>
+        <span>🟠 Heat Supply / Charge</span>
+        <span>🔵 Cool Return / Discharge</span>
         <span>🟣 To ORC</span>
-        <span>⚪ Rejected Heat</span>
-        <span style={{ color: "#94a3b8" }}>Click any facility/tank/ORC to inspect</span>
+        <span>⚪ Rejected / Idle</span>
+        <span style={{ color: "#94a3b8" }}>Click any facility, HX, pipe, tank, or ORC to inspect</span>
       </div>
     </div>
   );

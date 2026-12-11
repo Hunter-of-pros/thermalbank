@@ -19,6 +19,7 @@ export type {
 export type InspectedEntity =
   | { kind: "factory"; factoryId: string }
   | { kind: "heat_exchanger"; factoryId: string; label: string }
+  | { kind: "pipe"; flowId: string }
   | { kind: "storage" }
   | { kind: "orc" }
   | null;

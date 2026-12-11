@@ -83,8 +83,12 @@ export function IndustrialParkScene({
       )
     : [];
 
-  const isCharging = visibleFlows.some((fl) => fl.flow_type === "to_storage");
-  const isDischarging = visibleFlows.some((fl) => fl.flow_type === "from_storage");
+  const isCharging = visibleFlows.some(
+    (fl) => fl.flow_type === "to_storage" && fl.flow_status !== "idle" && fl.heat_flow_power_kw > 0.1,
+  );
+  const isDischarging = visibleFlows.some(
+    (fl) => fl.flow_type === "from_storage" && fl.flow_status !== "idle" && fl.heat_flow_power_kw > 0.1,
+  );
 
   const handleFactorySelect = (factoryId: string) => {
     setInspected({ kind: "factory", factoryId });
@@ -143,7 +147,12 @@ export function IndustrialParkScene({
         />
 
         {visibleFlows.map((flow) => (
-          <HeatFlowPipe key={flow.flow_id} flow={flow} />
+          <HeatFlowPipe
+            key={flow.flow_id}
+            flow={flow}
+            isSelected={inspected?.kind === "pipe" && inspected.flowId === flow.flow_id}
+            onSelect={(flowId) => setInspected({ kind: "pipe", flowId })}
+          />
         ))}
       </Canvas>
 

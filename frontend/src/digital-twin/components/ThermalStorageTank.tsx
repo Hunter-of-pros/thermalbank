@@ -15,7 +15,8 @@ interface ThermalStorageTankProps {
 }
 
 /**
- * Central thermal storage tank whose animated fill height reflects storage_fill_pct.
+ * Central thermal storage tank whose animated fill height, level gauge,
+ * and charge/discharge wave rings reflect simulation storage results.
  */
 export function ThermalStorageTank({
   coordinates,
@@ -28,6 +29,7 @@ export function ThermalStorageTank({
 }: ThermalStorageTankProps) {
   const fillMeshRef = useRef<THREE.Mesh>(null);
   const pulseRingRef = useRef<THREE.Mesh>(null);
+  const transferWaveRef = useRef<THREE.Mesh>(null);
   const targetRatio = THREE.MathUtils.clamp(fillPct / 100, 0.02, 1.0);
   const maxLiquidHeight = 16;
 
@@ -43,6 +45,12 @@ export function ThermalStorageTank({
       const pulse = active ? 1 + 0.08 * Math.sin(state.clock.elapsedTime * 4) : 1;
       pulseRingRef.current.scale.set(pulse, pulse, 1);
     }
+    if (transferWaveRef.current && (isCharging || isDischarging)) {
+      const phase = (state.clock.elapsedTime * 0.8) % 1;
+      // Charging moves downward into tank; discharging moves upward out of tank
+      const travel = isCharging ? 1 - phase : phase;
+      transferWaveRef.current.position.y = 2.5 + travel * (maxLiquidHeight - 1);
+    }
   });
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
@@ -51,6 +59,13 @@ export function ThermalStorageTank({
   };
 
   const tankColor = isDischarging ? "#22d3ee" : isCharging ? "#fb923c" : "#f59e0b";
+  const modeLabel = isCharging && isDischarging
+    ? "CYCLING"
+    : isCharging
+      ? "CHARGING"
+      : isDischarging
+        ? "DISCHARGING"
+        : "STANDBY";
 
   return (
     <group
@@ -75,16 +90,36 @@ export function ThermalStorageTank({
         />
       </mesh>
 
+      {/* External 25/50/75/100% level sight-gauge rings */}
+      {[0.25, 0.5, 0.75, 1.0].map((mark) => (
+        <mesh key={mark} position={[0, 2 + maxLiquidHeight * mark, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[8.65, 0.12, 8, 36]} />
+          <meshStandardMaterial color="#94a3b8" metalness={0.7} roughness={0.3} />
+        </mesh>
+      ))}
+
       {/* Animated internal thermal fluid column */}
       <mesh ref={fillMeshRef} position={[0, 2 + (maxLiquidHeight * targetRatio) / 2, 0]}>
         <cylinderGeometry args={[7.7, 7.7, maxLiquidHeight, 32]} />
         <meshStandardMaterial
           color={tankColor}
           emissive={tankColor}
-          emissiveIntensity={isCharging || isDischarging ? 0.65 : 0.3}
+          emissiveIntensity={isCharging || isDischarging ? 0.65 : 0.25}
           roughness={0.3}
         />
       </mesh>
+
+      {/* Animated charge/discharge thermal wave ring */}
+      {(isCharging || isDischarging) && (
+        <mesh ref={transferWaveRef} position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[8.9, 0.26, 10, 36]} />
+          <meshStandardMaterial
+            color="#fffbeb"
+            emissive={tankColor}
+            emissiveIntensity={1.4}
+          />
+        </mesh>
+      )}
 
       {/* Domed top cap */}
       <mesh position={[0, 18.2, 0]} castShadow>
@@ -111,7 +146,9 @@ export function ThermalStorageTank({
             whiteSpace: "nowrap",
           }}
         >
-          <div style={{ fontWeight: 700, color: tankColor }}>Thermal Storage Bank</div>
+          <div style={{ fontWeight: 700, color: tankColor }}>
+            Thermal Storage Bank ({modeLabel})
+          </div>
           <div>
             Fill: {fillPct.toFixed(1)}% ({energyKwh.toFixed(0)} kWh)
           </div>
