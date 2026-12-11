@@ -1,5 +1,5 @@
+# Verified imports in ai-engine/ use Python stdlib + pytest for tests.
+# NumPy is kept for vector/matrix numeric compatibility across Python 3.12-3.14;
+# unused heavy packages (pandas, scikit-learn, ortools) were removed until actively imported.
 numpy>=2.1.0,<3.0.0
-pandas>=2.2.0,<3.0.0
-scikit-learn>=1.5.0,<2.0.0
-ortools>=9.11.0,<10.0.0
 pytest>=8.3.0,<9.0.0

@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/primitives";
+import { frontendConfig } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import { isMockMode } from "@/services";
 
@@ -84,8 +85,7 @@ function getContextAction(pathname: string): {
   return null;
 }
 
-const RESOLVED_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
+const RESOLVED_BASE_URL = frontendConfig.resolvedDisplayUrl;
 
 export function Header({ title, onOpenMobileNav, dark = false }: HeaderProps) {
   const { pathname } = useLocation();

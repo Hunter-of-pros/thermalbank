@@ -1,0 +1,38 @@
+# Render Blueprint for ThermalBank Backend + Simulation + AI Engine (Native Python, Free Tier)
+# Note: Run `cd backend && DATABASE_URL="<NEON_DIRECT_URL>" alembic upgrade head` before
+# the first production deploy and before applying future schema migrations.
+
+services:
+  - type: web
+    name: thermalbank-api
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: pip install --upgrade pip && pip install -r backend/requirements.txt -r simulation-engine/requirements.txt -r ai-engine/requirements.txt
+    startCommand: PYTHONPATH=backend:simulation-engine:ai-engine uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTO_INIT_DB
+        value: "false"
+      - key: AUTO_SEED_DEMO_DATA
+        value: "false"
+      - key: DEMO_PROTECT_MUTATIONS
+        value: "true"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: POSTGRES_SCHEMA
+        value: public
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DEMO_ADMIN_KEY
+        sync: false

@@ -5,6 +5,7 @@ import { NAV_ITEMS, Sidebar } from "@/components/layout/Sidebar";
 import { PageTransition } from "@/components/motion/MotionPrimitives";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { TooltipProvider } from "@/components/ui/primitives";
+import { frontendConfig } from "@/lib/env";
 import { loadUiPreferences, subscribeUiPreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +60,15 @@ export function AppLayout() {
             dark={false}
           />
           <main className="flex-1 p-4 sm:p-6 lg:p-8">
+            {frontendConfig.configError && (
+              <div
+                role="alert"
+                className="mx-auto mb-4 max-w-[1440px] rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900"
+              >
+                <strong className="font-semibold">Frontend Configuration Required:</strong>{" "}
+                {frontendConfig.configError}
+              </div>
+            )}
             <PageTransition routeKey={pathname} className="mx-auto max-w-[1440px]">
               <Outlet />
             </PageTransition>

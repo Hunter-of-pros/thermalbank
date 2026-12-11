@@ -175,3 +175,15 @@ def seed_database(db: Session) -> None:
         )
 
     db.commit()
+
+
+def main() -> None:
+    """Explicit CLI entrypoint to populate demo factories into an already-migrated DB."""
+    from app.database.session import SessionLocal
+
+    with SessionLocal() as db:
+        seed_database(db)
+
+
+if __name__ == "__main__":
+    main()

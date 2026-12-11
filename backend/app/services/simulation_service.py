@@ -281,6 +281,20 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
     orc_source = payload.orc_override if payload.orc_override is not None else _get_orc_or_404(db)
 
     s_cfg = payload.settings
+    max_timesteps = 10_000
+    estimated_steps = math.ceil(float(s_cfg.duration_hours) / float(s_cfg.timestep_hours))
+    if estimated_steps > max_timesteps:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error_code": "TIMESTEP_LIMIT_EXCEEDED",
+                "message": (
+                    f"Simulation would generate {estimated_steps} timesteps, exceeding the "
+                    f"{max_timesteps}-step limit. Increase timestep_hours or reduce duration_hours."
+                ),
+            },
+        )
+
     settings_data = engine_contracts.SimulationSettingsData(
         duration_hours=float(s_cfg.duration_hours),
         timestep_hours=float(s_cfg.timestep_hours),

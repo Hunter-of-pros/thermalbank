@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Switch, Table, TBody, TD, TH, THead, TR } from "@/components/ui/primitives";
 import { useApi } from "@/hooks/useApi";
+import { frontendConfig } from "@/lib/env";
 import { fmtDateTime, fmtPct, fmtTemp } from "@/lib/format";
 import {
   DEFAULT_UI_PREFERENCES,
@@ -33,8 +34,7 @@ import { humanize } from "@/lib/utils";
 import { api, isMockMode } from "@/services";
 import type { SimulationSettings } from "@/types";
 
-const RESOLVED_API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
+const RESOLVED_API_BASE_URL = frontendConfig.resolvedDisplayUrl;
 
 const RAW_VITE_USE_MOCK = import.meta.env.VITE_USE_MOCK;
 
@@ -203,7 +203,7 @@ export function SettingsPage() {
                 {isMockMode ? "Mock Service" : "Live Backend API"}
               </Badge>
               <code className="text-xs text-slate-600">
-                VITE_USE_MOCK={RAW_VITE_USE_MOCK ?? "(unset -> true)"}
+                VITE_USE_MOCK={RAW_VITE_USE_MOCK ?? "(unset -> false)"}
               </code>
             </div>
           </div>
@@ -215,6 +215,9 @@ export function SettingsPage() {
             <code className="block truncate pt-0.5 text-xs font-medium text-slate-900">
               {RESOLVED_API_BASE_URL}
             </code>
+            {frontendConfig.configError && (
+              <p className="text-xs text-rose-600">{frontendConfig.configError}</p>
+            )}
           </div>
         </CardContent>
       </Card>
