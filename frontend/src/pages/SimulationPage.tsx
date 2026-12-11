@@ -368,6 +368,8 @@ export function SimulationPage() {
             dark
             visualization={result.visualization ?? null}
             simulationResult={result}
+            factories={factories}
+            onSimulationComplete={setResult}
             selectedFactoryId={selectedFactoryId}
             onSelectFactory={(id) => setSelectedFactoryId(id || null)}
           />

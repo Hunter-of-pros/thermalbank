@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DigitalTwinPanel } from "@/components/twin/DigitalTwinPanel";
+import { api } from "@/services";
 import type { SimulationResult } from "@/types";
 
 let sceneMountCount = 0;
@@ -213,5 +214,101 @@ describe("DigitalTwinPanel Fullscreen Simulation", () => {
 
     unmount();
     expect(removeSpy.mock.calls.some(([ev]) => ev === "fullscreenchange")).toBe(true);
+  });
+
+  it("exposes run controls and options inside fullscreen and updates scene and overlay on run", async () => {
+    const updatedResult: SimulationResult = {
+      ...SAMPLE_RESULT,
+      simulation_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+      scenario_name: "4h Fullscreen Cost Run",
+      settings: {
+        ...SAMPLE_RESULT.settings,
+        duration_hours: 4,
+        ambient_temp_c: 31,
+        optimization_mode: "cost_minimization",
+      },
+      energy_balance: {
+        ...SAMPLE_RESULT.energy_balance,
+        total_recoverable_heat_kwh: 3200,
+        electricity_generated_kwh: 480,
+      },
+      storage_state: {
+        ...SAMPLE_RESULT.storage_state,
+        final_energy_kwh: 6150,
+        fill_pct: 61.5,
+      },
+      visualization: {
+        ...SAMPLE_RESULT.visualization!,
+        simulation_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+        storage_fill_pct: 61.5,
+        storage_energy_kwh: 6150,
+      },
+    };
+
+    const runSpy = vi
+      .spyOn(api, "runSimulation")
+      .mockResolvedValueOnce(updatedResult)
+      .mockRejectedValueOnce(new Error("Backend unreachable"));
+    const onCompleteSpy = vi.fn();
+
+    render(
+      <DigitalTwinPanel
+        visualization={SAMPLE_RESULT.visualization}
+        simulationResult={SAMPLE_RESULT}
+        onSimulationComplete={onCompleteSpy}
+      />,
+    );
+
+    const container = screen.getByTestId("digital-twin-container");
+    Object.defineProperty(container, "requestFullscreen", {
+      configurable: true,
+      value: vi.fn(async () => {
+        setFullscreenElement(container);
+        document.dispatchEvent(new Event("fullscreenchange"));
+      }),
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Enter Fullscreen" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Run Simulation" })).toBeTruthy());
+
+    // Open Simulation Options drawer inside fullscreen
+    fireEvent.click(screen.getByRole("button", { name: "Simulation Options" }));
+    expect(screen.getByTestId("fullscreen-run-options")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Scenario Name"), {
+      target: { value: "4h Fullscreen Cost Run" },
+    });
+    fireEvent.change(screen.getByLabelText("Duration (h)"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Ambient Temp (°C)"), { target: { value: "31" } });
+    fireEvent.change(screen.getByLabelText("Optimization Mode"), {
+      target: { value: "cost_minimization" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Apply & Run Simulation/i }));
+
+    await waitFor(() => expect(runSpy).toHaveBeenCalledTimes(1));
+    expect(runSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scenario_name: "4h Fullscreen Cost Run",
+        include_visualization: true,
+        settings: expect.objectContaining({
+          duration_hours: 4,
+          ambient_temp_c: 31,
+          optimization_mode: "cost_minimization",
+        }),
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByTestId("scene-fill").textContent).toBe("61.5"));
+    const overlay = screen.getByTestId("fullscreen-sim-overlay");
+    expect(overlay.textContent).toContain("4h Fullscreen Cost Run");
+    expect(overlay.textContent).toContain("61.5%");
+    expect(overlay.textContent).toContain("3.2 MWh");
+    expect(onCompleteSpy).toHaveBeenCalledWith(updatedResult);
+    expect(sceneMountCount).toBe(1);
+
+    // Quick top-bar Run Simulation failure surfaces inline error cleanly
+    fireEvent.click(screen.getByRole("button", { name: "Run Simulation" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Backend unreachable"));
   });
 });

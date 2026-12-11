@@ -1,4 +1,5 @@
-import { Box, Eye, EyeOff, Maximize2, Minimize2, X } from "lucide-react";
+import samplePark from "@shared/sample-data/industrial-park.json";
+import { Box, Eye, EyeOff, Maximize2, Minimize2, Play, SlidersHorizontal, X } from "lucide-react";
 import * as React from "react";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { Button } from "@/components/ui/button";
@@ -7,8 +8,24 @@ import { Badge } from "@/components/ui/primitives";
 import { IndustrialParkScene } from "@/digital-twin/scenes/IndustrialParkScene";
 import { fmtEnergy, fmtNumber, fmtPct } from "@/lib/format";
 import { loadUiPreferences, subscribeUiPreferences } from "@/lib/preferences";
-import { cn } from "@/lib/utils";
-import type { DigitalTwinCanvasProps, SimulationResult } from "@/types";
+import { cn, humanize } from "@/lib/utils";
+import { api } from "@/services";
+import type {
+  DigitalTwinCanvasProps,
+  Factory,
+  OptimizationMode,
+  SimulationRequest,
+  SimulationResult,
+  SimulationSettings,
+} from "@/types";
+
+const DEFAULT_SIM_SETTINGS = samplePark.default_simulation_request.settings as SimulationSettings;
+const OPTIMIZATION_MODES: OptimizationMode[] = [
+  "rule_based",
+  "cost_minimization",
+  "co2_minimization",
+  "exergy_maximization",
+];
 
 const DigitalTwinScene =
   IndustrialParkScene as unknown as React.ComponentType<DigitalTwinCanvasProps>;
@@ -20,6 +37,8 @@ const LazyCommandParkViewport = React.lazy(
 interface DigitalTwinPanelProps {
   visualization?: DigitalTwinCanvasProps["visualization"];
   simulationResult?: SimulationResult | null;
+  factories?: Factory[];
+  onSimulationComplete?: (result: SimulationResult) => void;
   selectedFactoryId?: string | null;
   onSelectFactory?: (factoryId: string) => void;
   isLoading?: boolean;
@@ -150,6 +169,8 @@ function FullscreenSimulationOverlay({
 export function DigitalTwinPanel({
   visualization = null,
   simulationResult = null,
+  factories = [],
+  onSimulationComplete,
   selectedFactoryId = null,
   onSelectFactory,
   isLoading = false,
@@ -160,7 +181,36 @@ export function DigitalTwinPanel({
   );
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [fullscreenError, setFullscreenError] = React.useState<string | null>(null);
+  const [fsResult, setFsResult] = React.useState<SimulationResult | null>(null);
+  const [isRunningFullscreen, setIsRunningFullscreen] = React.useState(false);
+  const [runErrorFullscreen, setRunErrorFullscreen] = React.useState<string | null>(null);
+  const [showRunOptions, setShowRunOptions] = React.useState(false);
+
+  const [scenarioName, setScenarioName] = React.useState(
+    () => simulationResult?.scenario_name ?? samplePark.default_simulation_request.scenario_name,
+  );
+  const [durationHours, setDurationHours] = React.useState(
+    () => String(simulationResult?.settings.duration_hours ?? DEFAULT_SIM_SETTINGS.duration_hours),
+  );
+  const [ambientTempC, setAmbientTempC] = React.useState(
+    () => String(simulationResult?.settings.ambient_temp_c ?? DEFAULT_SIM_SETTINGS.ambient_temp_c),
+  );
+  const [optimizationMode, setOptimizationMode] = React.useState<OptimizationMode>(
+    () => simulationResult?.settings.optimization_mode ?? DEFAULT_SIM_SETTINGS.optimization_mode,
+  );
+  const [selectedRunFactoryIds, setSelectedRunFactoryIds] = React.useState<string[]>([]);
+
   const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    setFsResult(null);
+    if (simulationResult) {
+      setScenarioName(simulationResult.scenario_name);
+      setDurationHours(String(simulationResult.settings.duration_hours));
+      setAmbientTempC(String(simulationResult.settings.ambient_temp_c));
+      setOptimizationMode(simulationResult.settings.optimization_mode);
+    }
+  }, [simulationResult]);
 
   React.useEffect(() => {
     return subscribeUiPreferences((prefs) => {
@@ -177,6 +227,9 @@ export function DigitalTwinPanel({
         null;
       const active = Boolean(containerRef.current && fsElement === containerRef.current);
       setIsFullscreen(active);
+      if (!active) {
+        setShowRunOptions(false);
+      }
       window.dispatchEvent(new Event("resize"));
       if (typeof window.requestAnimationFrame === "function") {
         window.requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
@@ -228,6 +281,60 @@ export function DigitalTwinPanel({
     } catch (err) {
       const detail = err instanceof Error && err.message ? ` (${err.message})` : "";
       setFullscreenError(`Unable to exit fullscreen mode${detail}.`);
+    }
+  };
+
+  const effectiveResult = fsResult ?? simulationResult ?? null;
+  const effectiveVisualization = fsResult?.visualization ?? visualization ?? null;
+  const effectiveLoading = isLoading || isRunningFullscreen;
+
+  const toggleRunFactory = (factoryId: string) => {
+    setSelectedRunFactoryIds((prev) =>
+      prev.includes(factoryId) ? prev.filter((id) => id !== factoryId) : [...prev, factoryId],
+    );
+  };
+
+  const handleRunInFullscreen = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (isRunningFullscreen) return;
+
+    const parsedDuration = Number(durationHours);
+    const parsedAmbient = Number(ambientTempC);
+    if (!Number.isFinite(parsedDuration) || parsedDuration <= 0 || parsedDuration > 8760) {
+      setRunErrorFullscreen("Duration must be between > 0 and 8760 hours.");
+      return;
+    }
+    if (!Number.isFinite(parsedAmbient) || parsedAmbient < -50 || parsedAmbient > 60) {
+      setRunErrorFullscreen("Ambient temperature must be between -50 and 60 °C.");
+      return;
+    }
+
+    const trimmedName = scenarioName.trim() || "Fullscreen Presentation Run";
+    const baseSettings = effectiveResult?.settings ?? DEFAULT_SIM_SETTINGS;
+    const requestPayload: SimulationRequest = {
+      scenario_name: trimmedName,
+      factory_ids: selectedRunFactoryIds.length > 0 ? selectedRunFactoryIds : null,
+      settings: {
+        ...baseSettings,
+        duration_hours: parsedDuration,
+        ambient_temp_c: parsedAmbient,
+        optimization_mode: optimizationMode,
+      },
+      include_visualization: true,
+    };
+
+    setIsRunningFullscreen(true);
+    setRunErrorFullscreen(null);
+    try {
+      const nextResult = await api.runSimulation(requestPayload);
+      setFsResult(nextResult);
+      onSimulationComplete?.(nextResult);
+    } catch (err) {
+      setRunErrorFullscreen(
+        err instanceof Error ? err.message : "Failed to run simulation.",
+      );
+    } finally {
+      setIsRunningFullscreen(false);
     }
   };
 
@@ -328,29 +435,57 @@ export function DigitalTwinPanel({
             fallback={
               <React.Suspense fallback={<ViewportLoadingPlaceholder dark={dark} />}>
                 <LazyCommandParkViewport
-                  visualization={visualization}
+                  visualization={effectiveVisualization}
                   selectedFactoryId={normalizedSelectedId}
                   onSelectFactory={handleSelect}
                   showRejectedHeat={showRejectedHeat}
-                  isLoading={isLoading}
+                  isLoading={effectiveLoading}
                 />
               </React.Suspense>
             }
           >
             <React.Suspense fallback={<ViewportLoadingPlaceholder dark={dark} />}>
               <DigitalTwinScene
-                visualization={visualization}
+                visualization={effectiveVisualization}
                 selectedFactoryId={normalizedSelectedId}
                 onSelectFactory={handleSelect}
                 showRejectedHeat={showRejectedHeat}
-                isLoading={isLoading}
+                isLoading={effectiveLoading}
               />
             </React.Suspense>
           </ErrorBoundary>
 
           {isFullscreen && (
             <>
-              <div className="pointer-events-none absolute right-3.5 top-3.5 z-20 flex items-center gap-2">
+              <div className="pointer-events-none absolute right-3.5 top-3.5 z-20 flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={effectiveLoading}
+                  aria-label="Run Simulation"
+                  className="pointer-events-auto bg-teal-600 text-white hover:bg-teal-500"
+                  onClick={() => {
+                    void handleRunInFullscreen();
+                  }}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {isRunningFullscreen ? "Running..." : "Run Simulation"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="Simulation Options"
+                  aria-expanded={showRunOptions}
+                  className={cn(
+                    "pointer-events-auto border-slate-500/50 bg-slate-900/90 text-slate-100 hover:bg-slate-800 hover:text-white",
+                    showRunOptions && "border-teal-400/70 bg-slate-800 text-teal-200",
+                  )}
+                  onClick={() => setShowRunOptions((prev) => !prev)}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Options
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -381,10 +516,169 @@ export function DigitalTwinPanel({
                 </Button>
               </div>
 
-              <div className="pointer-events-none absolute bottom-3.5 right-3.5 z-20">
+              <div className="pointer-events-none absolute bottom-3.5 right-3.5 z-20 flex flex-col items-end gap-2.5">
+                {runErrorFullscreen && (
+                  <div
+                    role="alert"
+                    className="pointer-events-auto flex w-[340px] max-w-[calc(100vw-2rem)] items-center justify-between gap-2 rounded-lg border border-rose-400/50 bg-rose-950/90 px-3 py-2 text-xs text-rose-100 shadow-xl backdrop-blur-md"
+                  >
+                    <span>{runErrorFullscreen}</span>
+                    <button
+                      type="button"
+                      onClick={() => setRunErrorFullscreen(null)}
+                      aria-label="Dismiss simulation error"
+                      className="rounded p-0.5 text-rose-200 hover:bg-rose-900"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {showRunOptions && (
+                  <form
+                    data-testid="fullscreen-run-options"
+                    onSubmit={(e) => {
+                      void handleRunInFullscreen(e);
+                    }}
+                    className="pointer-events-auto w-[340px] max-w-[calc(100vw-2rem)] space-y-2.5 rounded-xl border border-teal-400/35 bg-slate-900/95 p-3.5 text-xs text-slate-100 shadow-2xl backdrop-blur-md"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-700/80 pb-2">
+                      <span className="font-semibold text-slate-50">Fullscreen Simulation Options</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowRunOptions(false)}
+                        aria-label="Close simulation options"
+                        className="rounded p-0.5 text-slate-400 hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="fs-scenario-name" className="block text-[11px] text-slate-300">
+                        Scenario Name
+                      </label>
+                      <input
+                        id="fs-scenario-name"
+                        type="text"
+                        value={scenarioName}
+                        onChange={(e) => setScenarioName(e.target.value)}
+                        className="w-full rounded-md border border-slate-700 bg-slate-950/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-teal-400 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <label htmlFor="fs-duration-hours" className="block text-[11px] text-slate-300">
+                          Duration (h)
+                        </label>
+                        <input
+                          id="fs-duration-hours"
+                          type="number"
+                          step="1"
+                          min="1"
+                          max="8760"
+                          value={durationHours}
+                          onChange={(e) => setDurationHours(e.target.value)}
+                          className="w-full rounded-md border border-slate-700 bg-slate-950/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-teal-400 focus:outline-none"
+                        />
+                        <div className="flex gap-1 pt-0.5">
+                          {[4, 12, 24].map((hrs) => (
+                            <button
+                              key={hrs}
+                              type="button"
+                              onClick={() => setDurationHours(String(hrs))}
+                              className={cn(
+                                "rounded border px-1.5 py-0.5 text-[10px]",
+                                Number(durationHours) === hrs
+                                  ? "border-teal-400 bg-teal-500/20 text-teal-200"
+                                  : "border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white",
+                              )}
+                            >
+                              {hrs}h
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label htmlFor="fs-ambient-temp" className="block text-[11px] text-slate-300">
+                          Ambient Temp (°C)
+                        </label>
+                        <input
+                          id="fs-ambient-temp"
+                          type="number"
+                          step="0.5"
+                          min="-50"
+                          max="60"
+                          value={ambientTempC}
+                          onChange={(e) => setAmbientTempC(e.target.value)}
+                          className="w-full rounded-md border border-slate-700 bg-slate-950/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-teal-400 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="fs-opt-mode" className="block text-[11px] text-slate-300">
+                        Optimization Mode
+                      </label>
+                      <select
+                        id="fs-opt-mode"
+                        value={optimizationMode}
+                        onChange={(e) => setOptimizationMode(e.target.value as OptimizationMode)}
+                        className="w-full rounded-md border border-slate-700 bg-slate-950/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-teal-400 focus:outline-none"
+                      >
+                        {OPTIMIZATION_MODES.map((mode) => (
+                          <option key={mode} value={mode}>
+                            {humanize(mode)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {factories.length > 0 && (
+                      <div className="space-y-1">
+                        <span className="block text-[11px] text-slate-300">
+                          Factories (all active if none selected)
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {factories.map((f) => {
+                            const selected = selectedRunFactoryIds.includes(f.id);
+                            return (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => toggleRunFactory(f.id)}
+                                className={cn(
+                                  "rounded border px-2 py-0.5 text-[11px] transition-colors",
+                                  selected
+                                    ? "border-teal-400 bg-teal-500/20 text-teal-200"
+                                    : "border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white",
+                                )}
+                              >
+                                {f.name.replace(" (Simulated)", "")}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={effectiveLoading}
+                      className="w-full bg-teal-600 text-white hover:bg-teal-500"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      {isRunningFullscreen ? "Running Simulation..." : "Apply & Run Simulation"}
+                    </Button>
+                  </form>
+                )}
+
                 <FullscreenSimulationOverlay
-                  simulationResult={simulationResult}
-                  visualization={visualization}
+                  simulationResult={effectiveResult}
+                  visualization={effectiveVisualization}
                 />
               </div>
             </>

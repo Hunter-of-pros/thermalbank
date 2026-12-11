@@ -115,6 +115,7 @@ export function OverviewPage() {
   const navigate = useNavigate();
   const { data, isLoading, error, refetch } = useApi(fetchOverviewData, []);
   const [selectedFactoryId, setSelectedFactoryId] = React.useState<string | null>(null);
+  const [liveSimulation, setLiveSimulation] = React.useState<SimulationResult | null>(null);
 
   if (isLoading) {
     return (
@@ -133,7 +134,8 @@ export function OverviewPage() {
     );
   }
 
-  const { factories, sources, demands, simulation, recommendations, health } = data;
+  const { factories, sources, demands, simulation: initialSimulation, recommendations, health } = data;
+  const simulation = liveSimulation ?? initialSimulation;
 
   const activeSources = sources.filter((s) => s.is_active);
   const activeDemands = demands.filter((d) => d.is_active);
@@ -313,6 +315,8 @@ export function OverviewPage() {
           dark
           visualization={simulation?.visualization ?? null}
           simulationResult={simulation}
+          factories={factories}
+          onSimulationComplete={setLiveSimulation}
           selectedFactoryId={selectedFactoryId}
           onSelectFactory={(id) => setSelectedFactoryId(id || null)}
           isLoading={false}
