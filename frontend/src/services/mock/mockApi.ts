@@ -30,6 +30,8 @@ import type {
   StorageConfigurationUpdate,
   StorageSimulateRequest,
   StorageSimulateResult,
+  VisualizationData,
+  VisualizationFlow,
 } from "@/types";
 
 const factories = structuredClone(samplePark.factories) as Factory[];
@@ -42,7 +44,7 @@ const MOCK_SIMULATION_ID = "99999999-9999-4999-8999-999999999901";
 
 const MOCK_SIMULATION: SimulationResult = {
   simulation_id: MOCK_SIMULATION_ID,
-  scenario_name: `${samplePark.default_simulation_request.scenario_name} (Mock)`,
+  scenario_name: `${samplePark.default_simulation_request.scenario_name} (Simulated data — not measured)`,
   status: "completed",
   created_at: "2026-12-11T08:05:00Z",
   settings: samplePark.default_simulation_request.settings as SimulationResult["settings"],
@@ -98,6 +100,150 @@ const MOCK_SIMULATION: SimulationResult = {
   visualization: null,
 };
 
+function buildMockVisualization(simulationId: string, timestamp: string): VisualizationData {
+  const activeFactories = factories.filter((f) => f.is_active);
+  const facMap = new Map(activeFactories.map((f) => [f.id, f]));
+
+  const nodes = activeFactories.map((f) => {
+    const wasteKw = heatSources
+      .filter((s) => s.factory_id === f.id && s.is_active)
+      .reduce((sum, s) => sum + s.recoverable_power_kw, 0);
+    const demandKw = heatDemands
+      .filter((d) => d.factory_id === f.id && d.is_active)
+      .reduce((sum, d) => sum + d.required_power_kw, 0);
+    return {
+      factory_id: f.id,
+      name: f.name,
+      factory_type: f.factory_type,
+      coordinates: f.coordinates,
+      waste_heat_kw: wasteKw,
+      demand_kw: demandKw,
+      status: "active" as const,
+    };
+  });
+
+  const cement = facMap.get("11111111-1111-4111-8111-111111111101");
+  const steel = facMap.get("11111111-1111-4111-8111-111111111102");
+  const textile = facMap.get("11111111-1111-4111-8111-111111111103");
+  const food = facMap.get("11111111-1111-4111-8111-111111111104");
+  const coolingBayCoords = { x_m: 65, y_m: 0, z_m: -48 };
+
+  const flows: VisualizationFlow[] = [];
+
+  if (cement && textile) {
+    flows.push({
+      flow_id: "66666666-6666-4666-8666-666666666601",
+      source_factory_id: cement.id,
+      destination_factory_id: textile.id,
+      destination_entity_id: "33333333-3333-4333-8333-333333333302",
+      heat_flow_power_kw: 2350,
+      flow_type: "inter_factory_transfer",
+      flow_status: "active",
+      source_coordinates: cement.coordinates,
+      destination_coordinates: textile.coordinates,
+      temperature_c: 340,
+    });
+  }
+  if (steel) {
+    flows.push({
+      flow_id: "66666666-6666-4666-8666-666666666602",
+      source_factory_id: steel.id,
+      destination_factory_id: steel.id,
+      destination_entity_id: "33333333-3333-4333-8333-333333333301",
+      heat_flow_power_kw: 1100,
+      flow_type: "internal_reuse",
+      flow_status: "active",
+      source_coordinates: steel.coordinates,
+      destination_coordinates: {
+        x_m: steel.coordinates.x_m - 26,
+        y_m: 0,
+        z_m: steel.coordinates.z_m + 18,
+      },
+      temperature_c: 460,
+    });
+  }
+  if (steel && food) {
+    flows.push({
+      flow_id: "66666666-6666-4666-8666-666666666603",
+      source_factory_id: steel.id,
+      destination_factory_id: food.id,
+      destination_entity_id: "33333333-3333-4333-8333-333333333305",
+      heat_flow_power_kw: 2050,
+      flow_type: "inter_factory_transfer",
+      flow_status: "active",
+      source_coordinates: steel.coordinates,
+      destination_coordinates: food.coordinates,
+      temperature_c: 290,
+    });
+  }
+  if (cement) {
+    flows.push({
+      flow_id: "66666666-6666-4666-8666-666666666604",
+      source_factory_id: cement.id,
+      destination_factory_id: null,
+      destination_entity_id: storageConfig.id,
+      heat_flow_power_kw: 1600,
+      flow_type: "to_storage",
+      flow_status: "active",
+      source_coordinates: cement.coordinates,
+      destination_coordinates: storageConfig.coordinates,
+      temperature_c: 265,
+    });
+  }
+  if (food) {
+    flows.push({
+      flow_id: "66666666-6666-4666-8666-666666666605",
+      source_factory_id: cement?.id ?? food.id,
+      destination_factory_id: food.id,
+      destination_entity_id: "33333333-3333-4333-8333-333333333304",
+      heat_flow_power_kw: 850,
+      flow_type: "from_storage",
+      flow_status: "active",
+      source_coordinates: storageConfig.coordinates,
+      destination_coordinates: food.coordinates,
+      temperature_c: 245,
+    });
+  }
+  if (steel) {
+    flows.push({
+      flow_id: "66666666-6666-4666-8666-666666666606",
+      source_factory_id: steel.id,
+      destination_factory_id: null,
+      destination_entity_id: orcConfig.id,
+      heat_flow_power_kw: 3050,
+      flow_type: "to_orc",
+      flow_status: "active",
+      source_coordinates: steel.coordinates,
+      destination_coordinates: orcConfig.coordinates,
+      temperature_c: 380,
+    });
+    flows.push({
+      flow_id: "66666666-6666-4666-8666-666666666607",
+      source_factory_id: steel.id,
+      destination_factory_id: null,
+      destination_entity_id: null,
+      heat_flow_power_kw: 2520,
+      flow_type: "rejected",
+      flow_status: "loss_warning",
+      source_coordinates: orcConfig.coordinates,
+      destination_coordinates: coolingBayCoords,
+      temperature_c: 88,
+    });
+  }
+
+  return {
+    simulation_id: simulationId,
+    timestamp,
+    storage_fill_pct: 38.2,
+    storage_energy_kwh: 9550,
+    storage_coordinates: storageConfig.coordinates,
+    orc_operating_status: orcConfig.is_enabled ? "generating" : "offline",
+    orc_electrical_output_kw: orcConfig.is_enabled ? 530.4 : 0,
+    orc_coordinates: orcConfig.coordinates,
+    factories: nodes,
+    flows,
+  };
+}
 const MOCK_RECOMMENDATIONS: Recommendation[] = [
   {
     id: "77777777-7777-4777-8777-777777777701",
@@ -235,9 +381,26 @@ export const mockApi: typeof thermalBankApi = {
     return delay(undefined);
   },
 
-  runSimulation: (body: SimulationRequest) =>
-    delay({ ...MOCK_SIMULATION, scenario_name: body.scenario_name, created_at: nowIso() }),
-  getSimulation: () => delay(MOCK_SIMULATION),
+  runSimulation: (body: SimulationRequest) => {
+    const ts = nowIso();
+    return delay({
+      ...MOCK_SIMULATION,
+      scenario_name: body.scenario_name,
+      created_at: ts,
+      visualization:
+        body.include_visualization === false
+          ? null
+          : buildMockVisualization(MOCK_SIMULATION_ID, ts),
+    });
+  },
+  getSimulation: () =>
+    delay({
+      ...MOCK_SIMULATION,
+      visualization: buildMockVisualization(
+        MOCK_SIMULATION_ID,
+        MOCK_SIMULATION.created_at,
+      ),
+    }),
   compareSimulations: (_body: SimulationCompareRequest) =>
     delay<SimulationCompareResult>({ baseline: MOCK_SIMULATION, comparisons: [] }),
 
@@ -269,27 +432,131 @@ export const mockApi: typeof thermalBankApi = {
     }),
 
   matchHeat: (_body: AIMatchRequest) =>
-    delay<AIMatchResult>({ generated_at: nowIso(), matches: [] }),
+    delay<AIMatchResult>({
+      generated_at: nowIso(),
+      matches: [
+        {
+          source_id: "22222222-2222-4222-8222-222222222201",
+          demand_id: "33333333-3333-4333-8333-333333333302",
+          source_factory_id: "11111111-1111-4111-8111-111111111101",
+          destination_factory_id: "11111111-1111-4111-8111-111111111103",
+          match_score: 0.94,
+          feasible_power_kw: 1400,
+          distance_m: 158,
+          temp_margin_c: 210,
+          estimated_loss_pct: 2.37,
+        },
+        {
+          source_id: "22222222-2222-4222-8222-222222222203",
+          demand_id: "33333333-3333-4333-8333-333333333301",
+          source_factory_id: "11111111-1111-4111-8111-111111111102",
+          destination_factory_id: "11111111-1111-4111-8111-111111111102",
+          match_score: 0.98,
+          feasible_power_kw: 1100,
+          distance_m: 0,
+          temp_margin_c: 250,
+          estimated_loss_pct: 0,
+        },
+      ],
+    }),
   optimizeAllocation: (_body: AIOptimizeRequest) =>
     delay<AIOptimizeResult>({
       optimization_id: crypto.randomUUID(),
-      solver_status: "feasible",
+      solver_status: "optimal",
       objective_value: 7968,
-      allocations: [],
+      allocations: [
+        {
+          id: "88888888-8888-4888-8888-888888888801",
+          source_id: "22222222-2222-4222-8222-222222222203",
+          source_factory_id: "11111111-1111-4111-8111-111111111102",
+          target_type: "internal_reuse",
+          target_id: "33333333-3333-4333-8333-333333333301",
+          target_factory_id: "11111111-1111-4111-8111-111111111102",
+          allocated_power_kw: 1100,
+          allocated_energy_kwh: 26400,
+          source_temp_c: 460,
+          delivered_temp_c: 455,
+          transfer_loss_kw: 0,
+          distance_m: 0,
+          priority_score: 0.98,
+        },
+        {
+          id: "88888888-8888-4888-8888-888888888802",
+          source_id: "22222222-2222-4222-8222-222222222201",
+          source_factory_id: "11111111-1111-4111-8111-111111111101",
+          target_type: "factory_transfer",
+          target_id: "33333333-3333-4333-8333-333333333302",
+          target_factory_id: "11111111-1111-4111-8111-111111111103",
+          allocated_power_kw: 1400,
+          allocated_energy_kwh: 33600,
+          source_temp_c: 340,
+          delivered_temp_c: 325,
+          transfer_loss_kw: 33.2,
+          distance_m: 158,
+          priority_score: 0.94,
+        },
+      ],
       recommendations: MOCK_RECOMMENDATIONS,
       generated_at: nowIso(),
     }),
-  forecastHeatDemand: (body: AIForecastRequest) =>
-    delay<ForecastResult>({
+  forecastHeatDemand: (body: AIForecastRequest) => {
+    const factory = factories.find((f) => f.id === body.factory_id);
+    if (!factory) {
+      return Promise.reject(new Error(`Factory ${body.factory_id} not found`));
+    }
+    const matchingDemands = heatDemands.filter(
+      (d) =>
+        d.factory_id === body.factory_id &&
+        d.is_active &&
+        (body.demand_id == null || d.id === body.demand_id),
+    );
+    const baseKw = matchingDemands.reduce((sum, d) => sum + d.required_power_kw, 0);
+    const weightedTempC =
+      baseKw > 0
+        ? matchingDemands.reduce(
+            (sum, d) => sum + d.required_temperature_c * d.required_power_kw,
+            0,
+          ) / baseKw
+        : 0;
+
+    const startMs = Date.UTC(2026, 11, 12, 0, 0, 0);
+    const { start_hour, end_hour, capacity_factor } = factory.operating_schedule;
+
+    const points = Array.from({ length: body.horizon_hours }, (_, idx) => {
+      const hourOffset = idx + 1;
+      const tsDate = new Date(startMs + hourOffset * 3_600_000);
+      const hourOfDay = tsDate.getUTCHours();
+      const inWindow = hourOfDay >= start_hour && hourOfDay < end_hour;
+      const loadFactor = inWindow ? capacity_factor : 0.25;
+      const predicted = Number((baseKw * loadFactor).toFixed(1));
+      const lower = Math.max(0, Number((predicted * 0.88).toFixed(1)));
+      const upper = Math.max(predicted, Number((predicted * 1.12).toFixed(1)));
+
+      return {
+        timestamp: tsDate.toISOString(),
+        hour_offset: hourOffset,
+        predicted_demand_kw: predicted,
+        lower_bound_kw: lower,
+        upper_bound_kw: upper,
+        predicted_temp_c: Number(weightedTempC.toFixed(1)),
+      };
+    });
+
+    const totalEnergyKwh = Number(
+      points.reduce((sum, pt) => sum + pt.predicted_demand_kw, 0).toFixed(1),
+    );
+
+    return delay<ForecastResult>({
       forecast_id: crypto.randomUUID(),
       factory_id: body.factory_id,
       demand_id: body.demand_id ?? null,
       horizon_hours: body.horizon_hours,
       generated_at: nowIso(),
-      model_name: "mock-baseline",
-      points: [],
-      total_predicted_energy_kwh: 0,
+      model_name: "Mock schedule baseline (simulated)",
+      points,
+      total_predicted_energy_kwh: totalEnergyKwh,
       confidence_level_pct: 90,
-    }),
+    });
+  },
   listRecommendations: () => delay(MOCK_RECOMMENDATIONS),
 };

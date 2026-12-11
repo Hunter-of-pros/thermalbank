@@ -1,0 +1,288 @@
+.tb-eclipse-stage {
+  --tb-ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 520px;
+  z-index: 100;
+  overflow: hidden;
+  background: #000000;
+  color: #ffffff;
+  isolation: isolate;
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+
+.tb-eclipse-stage.exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tb-eclipse-hero {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  width: min(1180px, calc(100% - 32px));
+  margin: clamp(44px, 8vh, 88px) auto 0;
+}
+
+.tb-eclipse-badge {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(238, 127, 32, 0.28);
+  background: linear-gradient(180deg, rgba(255, 167, 99, 0.1), rgba(255, 120, 32, 0.035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 7px 28px rgba(238, 127, 32, 0.08);
+  color: #c7c2bd;
+  font-size: clamp(11px, 1.1vw, 14px);
+  letter-spacing: 0.02em;
+}
+
+.tb-eclipse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f7c69b;
+  box-shadow: 0 0 8px 3px rgba(247, 198, 155, 0.28), 0 0 22px rgba(238, 127, 32, 0.35);
+}
+
+.tb-eclipse-h1 {
+  font-family: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(22px, 2.75vw, 42px);
+  line-height: 1.18;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+  margin: 24px auto 0;
+  max-width: 1380px;
+  white-space: nowrap;
+  color: #ffffff;
+}
+
+.tb-eclipse-h1 span {
+  display: inline-block;
+}
+
+.tb-eclipse-subline {
+  margin: 16px auto 0;
+  color: #bcbcbe;
+  font-size: clamp(13px, 1.25vw, 18px);
+  line-height: 1.6;
+  max-width: 680px;
+}
+
+.tb-eclipse-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.tb-eclipse-action {
+  height: 48px;
+  min-width: 168px;
+  padding: 0 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.tb-eclipse-primary {
+  color: #ffffff;
+  background: linear-gradient(110deg, #f28a2a, #ec7a1c);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow: 0 7px 25px rgba(238, 127, 32, 0.16);
+}
+
+.tb-eclipse-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 34px rgba(238, 127, 32, 0.36);
+}
+
+.tb-eclipse-secondary {
+  color: #eeeeee;
+  background:
+    linear-gradient(#050505, #050505) padding-box,
+    linear-gradient(110deg, #777777, #3d2920, #b65d21) border-box;
+  border: 1px solid transparent;
+}
+
+.tb-eclipse-secondary:hover {
+  transform: translateY(-2px);
+}
+
+/* Entrance animations */
+.tb-eclipse-stage.animate-in .tb-eclipse-badge {
+  animation: tbBadgeIn 0.75s 0.15s var(--tb-ease) both;
+}
+.tb-eclipse-stage.animate-in .tb-eclipse-h1 span {
+  animation: tbTitleReveal 1.05s 0.35s var(--tb-ease) both;
+}
+.tb-eclipse-stage.animate-in .tb-eclipse-subline {
+  animation: tbFadeIn 0.65s 0.75s ease both;
+}
+.tb-eclipse-stage.animate-in .tb-eclipse-actions {
+  animation: tbFadeIn 0.65s 0.9s ease both;
+}
+.tb-eclipse-stage.animate-in .tb-plate-wrap {
+  animation: tbSunRise 2.4s 0.1s cubic-bezier(0.18, 0.72, 0.2, 1) both;
+}
+
+/* Eclipse layer anchored to bottom with explicit valid height */
+.tb-eclipse-zone {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 72vh;
+  min-height: 360px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tb-plate-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1448 / 1086;
+  transform: translateX(-50%);
+  opacity: 1;
+}
+
+.tb-plate,
+.tb-motion-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.tb-motion-plate {
+  width: 133.287%;
+  height: 100%;
+  left: 50%;
+  right: auto;
+  aspect-ratio: 1930 / 1086;
+  transform: translateX(-50%);
+  object-fit: fill;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+.tb-motion-plate.playing {
+  opacity: 1;
+}
+
+.tb-eclipse-zone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, #000000 0%, rgba(0, 0, 0, 0.22) 19%, transparent 42%);
+  pointer-events: none;
+}
+
+@keyframes tbSunRise {
+  0% {
+    transform: translate(-50%, 30%);
+    opacity: 0.08;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes tbFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tbTitleReveal {
+  0% {
+    opacity: 0;
+    filter: blur(7px);
+    transform: translateY(34px) scale(0.99);
+  }
+  70% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(-2px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tbBadgeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 760px) {
+  .tb-eclipse-stage {
+    height: 100dvh;
+    min-height: 460px;
+  }
+  .tb-eclipse-h1 {
+    white-space: normal;
+    text-wrap: balance;
+    font-size: clamp(24px, 6.4vw, 36px);
+    line-height: 1.22;
+  }
+  .tb-eclipse-zone {
+    height: 46vh;
+    min-height: 240px;
+  }
+  .tb-plate-wrap {
+    width: max(145vw, 760px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-eclipse-stage.animate-in .tb-eclipse-badge,
+  .tb-eclipse-stage.animate-in .tb-eclipse-h1 span,
+  .tb-eclipse-stage.animate-in .tb-eclipse-subline,
+  .tb-eclipse-stage.animate-in .tb-eclipse-actions,
+  .tb-eclipse-stage.animate-in .tb-plate-wrap {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .tb-plate-wrap {
+    transform: translateX(-50%) !important;
+  }
+  .tb-motion-plate {
+    display: none !important;
+  }
+}

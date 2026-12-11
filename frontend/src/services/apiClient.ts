@@ -45,6 +45,45 @@ export class ApiClientError extends Error {
   }
 }
 
+function normalizeErrorPayload(status: number, statusText: string, raw: unknown): ErrorResponse {
+  const fallbackMsg = statusText ? `HTTP ${status}: ${statusText}` : `HTTP ${status} error`;
+  if (typeof raw !== "object" || raw === null) {
+    return { error_code: "HTTP_ERROR", message: fallbackMsg };
+  }
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.message === "string" && obj.message.trim() !== "") {
+    return {
+      error_code: typeof obj.error_code === "string" ? obj.error_code : "HTTP_ERROR",
+      message: `HTTP ${status}: ${obj.message}`,
+      details:
+        typeof obj.details === "object" && obj.details !== null
+          ? (obj.details as Record<string, unknown>)
+          : null,
+    };
+  }
+  if (typeof obj.detail === "string" && obj.detail.trim() !== "") {
+    return { error_code: "HTTP_ERROR", message: `HTTP ${status}: ${obj.detail}` };
+  }
+  if (typeof obj.detail === "object" && obj.detail !== null && !Array.isArray(obj.detail)) {
+    const detailObj = obj.detail as Record<string, unknown>;
+    const msg =
+      typeof detailObj.message === "string" && detailObj.message.trim() !== ""
+        ? `HTTP ${status}: ${detailObj.message}`
+        : fallbackMsg;
+    return {
+      error_code: typeof detailObj.error_code === "string" ? detailObj.error_code : "HTTP_ERROR",
+      message: msg,
+    };
+  }
+  if (Array.isArray(obj.detail) && obj.detail.length > 0) {
+    const first = obj.detail[0] as Record<string, unknown> | undefined;
+    if (first && typeof first.msg === "string") {
+      return { error_code: "VALIDATION_ERROR", message: `HTTP ${status}: ${first.msg}` };
+    }
+  }
+  return { error_code: "HTTP_ERROR", message: fallbackMsg };
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     headers: { "Content-Type": "application/json", ...init?.headers },
@@ -52,9 +91,8 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    const errorPayload: ErrorResponse = await response
-      .json()
-      .catch(() => ({ error_code: "HTTP_ERROR", message: response.statusText }));
+    const rawBody: unknown = await response.json().catch(() => null);
+    const errorPayload = normalizeErrorPayload(response.status, response.statusText, rawBody);
     throw new ApiClientError(response.status, errorPayload);
   }
 

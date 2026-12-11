@@ -7,16 +7,18 @@ import { cn } from "@/lib/utils";
 
 /* ---------- Badge ---------- */
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4",
+  "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium leading-4 tracking-tight",
   {
     variants: {
       tone: {
-        neutral: "border-slate-200 bg-slate-50 text-slate-700",
-        teal: "border-teal-200 bg-teal-50 text-teal-700",
-        green: "border-emerald-200 bg-emerald-50 text-emerald-700",
-        amber: "border-amber-200 bg-amber-50 text-amber-700",
-        red: "border-rose-200 bg-rose-50 text-rose-700",
-        blue: "border-sky-200 bg-sky-50 text-sky-700",
+        neutral: "border-slate-200/90 bg-slate-100/80 text-slate-700",
+        teal: "border-teal-500/25 bg-teal-500/10 text-teal-800",
+        cyan: "border-cyan-500/25 bg-cyan-500/10 text-cyan-800",
+        green: "border-emerald-500/25 bg-emerald-500/10 text-emerald-800",
+        amber: "border-amber-500/30 bg-amber-500/10 text-amber-800",
+        red: "border-rose-500/25 bg-rose-500/10 text-rose-800",
+        blue: "border-sky-500/25 bg-sky-500/10 text-sky-800",
+        dark: "border-slate-700 bg-slate-900 text-teal-300",
       },
     },
     defaultVariants: { tone: "neutral" },
@@ -33,7 +35,7 @@ export function Badge({
 
 /* ---------- Skeleton ---------- */
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("animate-pulse rounded-md bg-slate-200/70", className)} {...props} />;
+  return <div className={cn("tb-skeleton-shimmer rounded-md", className)} {...props} />;
 }
 
 /* ---------- Switch ---------- */
@@ -62,7 +64,10 @@ export const TabsList = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
-    className={cn("inline-flex h-9 items-center gap-1 rounded-lg bg-slate-100 p-1 text-muted-foreground", className)}
+    className={cn(
+      "inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-100/90 p-1 text-muted-foreground",
+      className,
+    )}
     {...props}
   />
 ));
@@ -74,7 +79,7 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm",
+      "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-white data-[state=active]:text-slate-950 data-[state=active]:shadow-sm",
       className,
     )}
     {...props}
@@ -93,12 +98,13 @@ TabsContent.displayName = "TabsContent";
 export const TooltipProvider = TooltipPrimitive.Provider;
 export function Tooltip({ content, children }: { content: React.ReactNode; children: React.ReactNode }) {
   return (
-    <TooltipPrimitive.Root delayDuration={200}>
+    <TooltipPrimitive.Root delayDuration={180}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
-          sideOffset={6}
-          className="z-50 rounded-md bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-md animate-in fade-in-0 zoom-in-95"
+          side="right"
+          sideOffset={8}
+          className="z-50 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-100 shadow-lg animate-in fade-in-0 zoom-in-95"
         >
           {content}
         </TooltipPrimitive.Content>
@@ -114,18 +120,27 @@ export const Table = ({ className, ...props }: React.HTMLAttributes<HTMLTableEle
   </div>
 );
 export const THead = ({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) => (
-  <thead className={cn("bg-slate-50/80 [&_tr]:border-b", className)} {...props} />
+  <thead
+    className={cn("border-b border-slate-200/90 bg-slate-100/70 [&_tr]:border-b", className)}
+    {...props}
+  />
 );
 export const TBody = ({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) => (
   <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />
 );
 export const TR = ({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) => (
-  <tr className={cn("border-b transition-colors hover:bg-slate-50/70", className)} {...props} />
+  <tr
+    className={cn(
+      "border-b border-slate-200/75 transition-colors hover:bg-teal-50/35",
+      className,
+    )}
+    {...props}
+  />
 );
 export const TH = ({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) => (
   <th
     className={cn(
-      "h-10 px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-wide text-slate-500",
+      "font-mono-tech h-10 px-4 text-left align-middle text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-600",
       className,
     )}
     {...props}

@@ -21,6 +21,11 @@ interface FactoryFormProps {
 interface FormErrors {
   name?: string;
   description?: string;
+  x_m?: string;
+  y_m?: string;
+  z_m?: string;
+  latitude?: string;
+  longitude?: string;
   start_hour?: string;
   end_hour?: string;
   days_per_week?: string;
@@ -64,6 +69,12 @@ export function FactoryForm({
   const [isActive, setIsActive] = React.useState(initialFactory?.is_active ?? true);
   const [errors, setErrors] = React.useState<FormErrors>({});
 
+  const parseFinite = (raw: string): number | null => {
+    if (raw.trim() === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  };
+
   const validate = (): FormErrors => {
     const next: FormErrors = {};
     const trimmedName = name.trim();
@@ -73,23 +84,43 @@ export function FactoryForm({
     if (description.trim().length > 500) {
       next.description = "Description cannot exceed 500 characters.";
     }
-    const sh = Number(startHour);
-    const eh = Number(endHour);
-    const dpw = Number(daysPerWeek);
-    const cf = Number(capacityFactor);
+    const nx = parseFinite(xM);
+    const ny = parseFinite(yM);
+    const nz = parseFinite(zM);
+    if (nx === null) next.x_m = "X coordinate is required.";
+    if (ny === null) next.y_m = "Y coordinate is required.";
+    if (nz === null) next.z_m = "Z coordinate is required.";
 
-    if (!Number.isInteger(sh) || sh < 0 || sh > 23) {
+    if (latitude.trim() !== "") {
+      const lat = parseFinite(latitude);
+      if (lat === null || lat < -90 || lat > 90) {
+        next.latitude = "Latitude must be between -90 and 90.";
+      }
+    }
+    if (longitude.trim() !== "") {
+      const lon = parseFinite(longitude);
+      if (lon === null || lon < -180 || lon > 180) {
+        next.longitude = "Longitude must be between -180 and 180.";
+      }
+    }
+
+    const sh = parseFinite(startHour);
+    const eh = parseFinite(endHour);
+    const dpw = parseFinite(daysPerWeek);
+    const cf = parseFinite(capacityFactor);
+
+    if (sh === null || !Number.isInteger(sh) || sh < 0 || sh > 23) {
       next.start_hour = "Start hour must be an integer from 0 to 23.";
     }
-    if (!Number.isInteger(eh) || eh < 1 || eh > 24) {
+    if (eh === null || !Number.isInteger(eh) || eh < 1 || eh > 24) {
       next.end_hour = "End hour must be an integer from 1 to 24.";
-    } else if (eh <= sh) {
+    } else if (sh !== null && eh <= sh) {
       next.end_hour = "End hour must be greater than start hour.";
     }
-    if (!Number.isInteger(dpw) || dpw < 1 || dpw > 7) {
+    if (dpw === null || !Number.isInteger(dpw) || dpw < 1 || dpw > 7) {
       next.days_per_week = "Days per week must be between 1 and 7.";
     }
-    if (Number.isNaN(cf) || cf < 0 || cf > 1) {
+    if (cf === null || cf < 0 || cf > 1) {
       next.capacity_factor = "Capacity factor must be between 0.0 and 1.0.";
     }
     return next;
@@ -108,9 +139,9 @@ export function FactoryForm({
       role,
       description: description.trim() ? description.trim() : null,
       coordinates: {
-        x_m: Number(xM) || 0,
-        y_m: Number(yM) || 0,
-        z_m: Number(zM) || 0,
+        x_m: Number(xM),
+        y_m: Number(yM),
+        z_m: Number(zM),
         latitude: latitude.trim() ? Number(latitude) : null,
         longitude: longitude.trim() ? Number(longitude) : null,
       },
@@ -215,15 +246,18 @@ export function FactoryForm({
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="coord-x">X (m) *</Label>
-            <Input id="coord-x" type="number" step="any" value={xM} onChange={(e) => setXM(e.target.value)} />
+            <Input id="coord-x" type="number" step="any" value={xM} onChange={(e) => setXM(e.target.value)} aria-invalid={Boolean(errors.x_m)} />
+            {errors.x_m && <p className="text-xs text-rose-600">{errors.x_m}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="coord-y">Y (m) *</Label>
-            <Input id="coord-y" type="number" step="any" value={yM} onChange={(e) => setYM(e.target.value)} />
+            <Input id="coord-y" type="number" step="any" value={yM} onChange={(e) => setYM(e.target.value)} aria-invalid={Boolean(errors.y_m)} />
+            {errors.y_m && <p className="text-xs text-rose-600">{errors.y_m}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="coord-z">Z (m) *</Label>
-            <Input id="coord-z" type="number" step="any" value={zM} onChange={(e) => setZM(e.target.value)} />
+            <Input id="coord-z" type="number" step="any" value={zM} onChange={(e) => setZM(e.target.value)} aria-invalid={Boolean(errors.z_m)} />
+            {errors.z_m && <p className="text-xs text-rose-600">{errors.z_m}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="coord-lat">Latitude (optional)</Label>
@@ -233,7 +267,9 @@ export function FactoryForm({
               step="any"
               value={latitude}
               onChange={(e) => setLatitude(e.target.value)}
+              aria-invalid={Boolean(errors.latitude)}
             />
+            {errors.latitude && <p className="text-xs text-rose-600">{errors.latitude}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="coord-lon">Longitude (optional)</Label>
@@ -243,7 +279,9 @@ export function FactoryForm({
               step="any"
               value={longitude}
               onChange={(e) => setLongitude(e.target.value)}
+              aria-invalid={Boolean(errors.longitude)}
             />
+            {errors.longitude && <p className="text-xs text-rose-600">{errors.longitude}</p>}
           </div>
         </CardContent>
       </Card>

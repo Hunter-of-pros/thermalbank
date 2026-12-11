@@ -1,43 +1,157 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 175 84% 32%; /* teal-600 */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 210 20% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 20% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 166 76% 95%;
-    --accent-foreground: 175 84% 22%;
-    --destructive: 350 75% 50%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 214 32% 88%;
-    --ring: 175 84% 32%;
-    --radius: 0.625rem;
+    /* Immersive Industrial Futurism — Warm Ivory, Mineral White, Concrete Grey & Pale Sand */
+    --background: 40 27% 95.5%; /* #f7f5f0 Warm Ivory */
+    --foreground: 218 12% 13%;  /* #1c1f24 Graphite */
+    --card: 40 33% 98.5%;       /* #fcfbf8 Mineral White */
+    --card-foreground: 218 12% 13%;
+    --popover: 40 33% 98.5%;
+    --popover-foreground: 218 12% 13%;
+
+    /* Deep Forest Green & Muted Teal Primary */
+    --primary: 173 78% 25%;     /* #0f766e Muted Teal */
+    --primary-foreground: 40 33% 98.5%;
+    --secondary: 38 16% 90.5%;  /* #eceae4 Soft Concrete Grey */
+    --secondary-foreground: 218 12% 15%;
+    --muted: 38 20% 88%;        /* #e5e0d5 Pale Sand */
+    --muted-foreground: 218 10% 40%;
+    --accent: 142 62% 92%;
+    --accent-foreground: 142 64% 22%; /* Deep Forest Green */
+    --destructive: 18 85% 48%;        /* Molten Orange-Red */
+    --destructive-foreground: 40 33% 98.5%;
+
+    --border: 36 16% 84%;
+    --input: 36 16% 80%;
+    --ring: 173 78% 28%;
+    --radius: 0.5rem;
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     font-feature-settings: "cv11", "ss01";
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  code,
+  .font-mono-tech {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 }
 
 @layer utilities {
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  .tb-grid-light {
+    background-color: #f7f5f0;
+    background-image:
+      linear-gradient(to right, rgba(28, 31, 36, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(28, 31, 36, 0.04) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+
+  .tb-card-elevation {
+    box-shadow:
+      0 1px 2px rgba(28, 31, 36, 0.04),
+      0 8px 24px -12px rgba(28, 31, 36, 0.08);
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 240ms ease;
+  }
+
+  .tb-card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 6px 16px rgba(28, 31, 36, 0.07),
+      0 16px 32px -12px rgba(15, 118, 110, 0.14);
+    border-color: rgba(15, 118, 110, 0.35);
+  }
+}
+
+@keyframes tb-reveal-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tb-flow-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes tb-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.tb-animate-reveal {
+  animation: tb-reveal-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tb-svg-flow {
+  stroke-dasharray: 8 6;
+  animation: tb-flow-dash 1.2s linear infinite;
+}
+
+.tb-skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(229, 224, 213, 0.65) 0%,
+    rgba(252, 251, 248, 0.95) 50%,
+    rgba(229, 224, 213, 0.65) 100%
+  );
+  background-size: 200% 100%;
+  animation: tb-shimmer 1.7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .tb-animate-reveal,
+  .tb-svg-flow,
+  .tb-skeleton-shimmer {
+    animation: none !important;
+  }
+
+  .tb-card-elevation,
+  .tb-card-interactive:hover {
+    transition: none !important;
+    transform: none !important;
   }
 }

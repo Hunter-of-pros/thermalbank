@@ -1,106 +1,254 @@
+import * as React from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { WorkspaceRouteLoader } from "@/components/common/StateViews";
+import { EclipseOpeningHero } from "@/components/hero/EclipseOpeningHero";
 import { AppLayout } from "@/layouts/AppLayout";
-import { FactoriesPage } from "@/pages/FactoriesPage";
-import { FactoryDetailPage } from "@/pages/FactoryDetailPage";
-import { FactoryFormPage } from "@/pages/FactoryFormPage";
-import { HeatSourceDetailPage } from "@/pages/HeatSourceDetailPage";
-import { HeatSourceFormPage } from "@/pages/HeatSourceFormPage";
-import { HeatSourcesPage } from "@/pages/HeatSourcesPage";
-import { OverviewPage } from "@/pages/OverviewPage";
-import { SectionPlaceholderPage } from "@/pages/SectionPlaceholderPage";
+
+const OverviewPage = React.lazy(() =>
+  import("@/pages/OverviewPage").then((m) => ({ default: m.OverviewPage })),
+);
+const FactoriesPage = React.lazy(() =>
+  import("@/pages/FactoriesPage").then((m) => ({ default: m.FactoriesPage })),
+);
+const FactoryDetailPage = React.lazy(() =>
+  import("@/pages/FactoryDetailPage").then((m) => ({ default: m.FactoryDetailPage })),
+);
+const FactoryFormPage = React.lazy(() =>
+  import("@/pages/FactoryFormPage").then((m) => ({ default: m.FactoryFormPage })),
+);
+const HeatSourcesPage = React.lazy(() =>
+  import("@/pages/HeatSourcesPage").then((m) => ({ default: m.HeatSourcesPage })),
+);
+const HeatSourceDetailPage = React.lazy(() =>
+  import("@/pages/HeatSourceDetailPage").then((m) => ({ default: m.HeatSourceDetailPage })),
+);
+const HeatSourceFormPage = React.lazy(() =>
+  import("@/pages/HeatSourceFormPage").then((m) => ({ default: m.HeatSourceFormPage })),
+);
+const HeatDemandsPage = React.lazy(() =>
+  import("@/pages/HeatDemandsPage").then((m) => ({ default: m.HeatDemandsPage })),
+);
+const HeatDemandDetailPage = React.lazy(() =>
+  import("@/pages/HeatDemandDetailPage").then((m) => ({ default: m.HeatDemandDetailPage })),
+);
+const HeatDemandFormPage = React.lazy(() =>
+  import("@/pages/HeatDemandFormPage").then((m) => ({ default: m.HeatDemandFormPage })),
+);
+const HeatAllocationPage = React.lazy(() =>
+  import("@/pages/HeatAllocationPage").then((m) => ({ default: m.HeatAllocationPage })),
+);
+const SimulationPage = React.lazy(() =>
+  import("@/pages/SimulationPage").then((m) => ({ default: m.SimulationPage })),
+);
+const ThermalStoragePage = React.lazy(() =>
+  import("@/pages/ThermalStoragePage").then((m) => ({ default: m.ThermalStoragePage })),
+);
+const ORCEnergyPage = React.lazy(() =>
+  import("@/pages/ORCEnergyPage").then((m) => ({ default: m.ORCEnergyPage })),
+);
+const AIInsightsPage = React.lazy(() =>
+  import("@/pages/AIInsightsPage").then((m) => ({ default: m.AIInsightsPage })),
+);
+const AnalyticsPage = React.lazy(() =>
+  import("@/pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })),
+);
+const SettingsPage = React.lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+
+function LazyRoute({ children }: { children: React.ReactNode }) {
+  return <React.Suspense fallback={<WorkspaceRouteLoader />}>{children}</React.Suspense>;
+}
+
+const INTRO_SEEN_KEY = "thermalbank.intro_seen.v1";
 
 export function App() {
+  const [showIntro, setShowIntro] = React.useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem(INTRO_SEEN_KEY) !== "true";
+    } catch {
+      return true;
+    }
+  });
+
+  const handleCompleteIntro = React.useCallback(() => {
+    try {
+      window.sessionStorage.setItem(INTRO_SEEN_KEY, "true");
+    } catch {
+      // Ignore storage errors
+    }
+    setShowIntro(false);
+  }, []);
+
+  React.useEffect(() => {
+    const onReplay = () => setShowIntro(true);
+    window.addEventListener("thermalbank:replay-intro", onReplay);
+    return () => window.removeEventListener("thermalbank:replay-intro", onReplay);
+  }, []);
+
   return (
     <BrowserRouter>
+      {showIntro && <EclipseOpeningHero onComplete={handleCompleteIntro} />}
       <Routes>
         <Route element={<AppLayout />}>
-          <Route index element={<OverviewPage />} />
-          <Route path="factories" element={<FactoriesPage />} />
-          <Route path="factories/new" element={<FactoryFormPage />} />
-          <Route path="factories/:factoryId" element={<FactoryDetailPage />} />
-          <Route path="factories/:factoryId/edit" element={<FactoryFormPage />} />
-          <Route path="heat-sources" element={<HeatSourcesPage />} />
-          <Route path="heat-sources/new" element={<HeatSourceFormPage />} />
-          <Route path="heat-sources/:sourceId" element={<HeatSourceDetailPage />} />
-          <Route path="heat-sources/:sourceId/edit" element={<HeatSourceFormPage />} />
+          <Route
+            index
+            element={
+              <LazyRoute>
+                <OverviewPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="factories"
+            element={
+              <LazyRoute>
+                <FactoriesPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="factories/new"
+            element={
+              <LazyRoute>
+                <FactoryFormPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="factories/:factoryId"
+            element={
+              <LazyRoute>
+                <FactoryDetailPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="factories/:factoryId/edit"
+            element={
+              <LazyRoute>
+                <FactoryFormPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="heat-sources"
+            element={
+              <LazyRoute>
+                <HeatSourcesPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="heat-sources/new"
+            element={
+              <LazyRoute>
+                <HeatSourceFormPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="heat-sources/:sourceId"
+            element={
+              <LazyRoute>
+                <HeatSourceDetailPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="heat-sources/:sourceId/edit"
+            element={
+              <LazyRoute>
+                <HeatSourceFormPage />
+              </LazyRoute>
+            }
+          />
           <Route
             path="heat-demands"
             element={
-              <SectionPlaceholderPage
-                title="Heat Demands"
-                description="Manage thermal process requirements, temperature limits, and priorities."
-                endpointHint="/api/v1/factories/{id}/heat-demands"
-              />
+              <LazyRoute>
+                <HeatDemandsPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="heat-demands/new"
+            element={
+              <LazyRoute>
+                <HeatDemandFormPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="heat-demands/:demandId"
+            element={
+              <LazyRoute>
+                <HeatDemandDetailPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="heat-demands/:demandId/edit"
+            element={
+              <LazyRoute>
+                <HeatDemandFormPage />
+              </LazyRoute>
             }
           />
           <Route
             path="heat-allocation"
             element={
-              <SectionPlaceholderPage
-                title="Heat Allocation"
-                description="Inspect AI-matched source-to-demand pairings and inter-factory transfers."
-                endpointHint="/api/v1/ai/optimize-allocation"
-              />
+              <LazyRoute>
+                <HeatAllocationPage />
+              </LazyRoute>
             }
           />
           <Route
             path="simulation"
             element={
-              <SectionPlaceholderPage
-                title="Simulation"
-                description="Configure thermodynamic scenarios, run 24h–8760h simulations, and compare results."
-                endpointHint="/api/v1/simulation/run"
-              />
+              <LazyRoute>
+                <SimulationPage />
+              </LazyRoute>
             }
           />
           <Route
             path="thermal-storage"
             element={
-              <SectionPlaceholderPage
-                title="Thermal Storage"
-                description="Configure the central thermal bank medium, capacity, and charge/discharge limits."
-                endpointHint="/api/v1/storage"
-              />
+              <LazyRoute>
+                <ThermalStoragePage />
+              </LazyRoute>
             }
           />
           <Route
             path="orc-energy"
             element={
-              <SectionPlaceholderPage
-                title="ORC Energy"
-                description="Manage Organic Rankine Cycle turbine parameters and electricity generation."
-                endpointHint="/api/v1/orc/config"
-              />
+              <LazyRoute>
+                <ORCEnergyPage />
+              </LazyRoute>
             }
           />
           <Route
             path="ai-insights"
             element={
-              <SectionPlaceholderPage
-                title="AI Insights"
-                description="Review AI-generated optimization recommendations and 1–168h demand forecasts."
-                endpointHint="/api/v1/recommendations"
-              />
+              <LazyRoute>
+                <AIInsightsPage />
+              </LazyRoute>
             }
           />
           <Route
             path="analytics"
             element={
-              <SectionPlaceholderPage
-                title="Analytics"
-                description="Explore timestep energy balances, recovered heat trends, and CO₂ reductions."
-                endpointHint="/api/v1/simulation/{id}"
-              />
+              <LazyRoute>
+                <AnalyticsPage />
+              </LazyRoute>
             }
           />
           <Route
             path="settings"
             element={
-              <SectionPlaceholderPage
-                title="Settings"
-                description="Application preferences and environment configuration."
-                endpointHint="/api/v1/health"
-              />
+              <LazyRoute>
+                <SettingsPage />
+              </LazyRoute>
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />

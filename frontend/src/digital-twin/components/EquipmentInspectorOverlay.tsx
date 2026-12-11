@@ -45,6 +45,14 @@ export function EquipmentInspectorOverlay({
       ((inspected.kind === "factory" || inspected.kind === "heat_exchanger") &&
         selectedFactory !== null));
 
+  const isFullscreenActive =
+    typeof document !== "undefined" &&
+    Boolean(
+      document.fullscreenElement ??
+        (document as Document & { webkitFullscreenElement?: Element | null })
+          .webkitFullscreenElement,
+    );
+
   return (
     <div
       style={{
@@ -91,6 +99,7 @@ export function EquipmentInspectorOverlay({
           <div
             style={{
               width: "300px",
+              marginTop: isFullscreenActive ? "48px" : "0px",
               background: "rgba(15, 23, 42, 0.92)",
               border: "1px solid rgba(56, 189, 248, 0.45)",
               borderRadius: "10px",
