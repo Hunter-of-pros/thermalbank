@@ -30,9 +30,6 @@ from .contracts import (
     VisualizationDataModel,
     VisualizationFlowData,
 )
-
-ORCOperatingStatus = Literal["offline", "standby", "generating", "overloaded"]
-TransferStatus = Literal["active", "degraded", "idle"]
 from .energy_balance import verify_energy_balance
 from .orc import simulate_orc_detailed
 from .recovery import calculate_recovery_breakdown_kw, is_factory_operating, power_kw_to_energy_kwh
@@ -44,6 +41,9 @@ from .transfer import (
     compute_pipe_loss_fraction,
     euclidean_distance_3d_m,
 )
+
+ORCOperatingStatus = Literal["offline", "standby", "generating", "overloaded"]
+TransferStatus = Literal["active", "degraded", "idle"]
 
 
 def _compute_timestep_durations(duration_hours: float, timestep_hours: float) -> list[float]:
@@ -119,6 +119,7 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
     transfer_losses_kwh = 0.0
     storage_charged_kwh = 0.0
     storage_discharged_kwh = 0.0
+    storage_delivered_to_factory_kwh = 0.0
     storage_losses_kwh = 0.0
     orc_thermal_input_kwh = 0.0
     electricity_generated_kwh = 0.0
@@ -134,7 +135,6 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
 
     timestep_series: list[SimulationTimestepData] = []
     last_orc_status: ORCOperatingStatus = "offline" if not orc_cfg.is_enabled else "standby"
-    last_orc_power_kw = 0.0
 
     # Pre-normalize AI allocations (if provided) as fractional shares per source
     ai_by_source: dict[UUID, list[HeatAllocationData]] = defaultdict(list)
@@ -312,9 +312,6 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
                     for dem in same_fac_demands:
                         if src.temperature_c - settings.min_temp_approach_c < dem.required_temperature_c:
                             continue
-                        if dem.max_temperature_c is not None and src.temperature_c > dem.max_temperature_c + 150.0:
-                            # Tempering via HX still feasible, no skip unless infeasible low temp
-                            pass
                         alloc_kw = min(avail_kw, remaining_source_kw[src.id], remaining_demand_kw[dem.id])
                         if alloc_kw <= 1e-9:
                             continue
@@ -470,25 +467,28 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
                         # Overflow from AI storage allocation becomes available for ORC/rejected
                         remaining_source_kw[src.id] += overflow_pw
 
-        # Record storage discharge flows to factories
+        # Record storage discharge flows to factories (accounting for storage-to-factory pipe losses)
         if storage_outcome.delivered_discharge_kwh > 1e-9 and effective_discharge_req_kw > 1e-9:
             discharged_kw = storage_outcome.delivered_discharge_kwh / dt
             rem_discharge = discharged_kw
-            for dem, need_kw, _, _ in unmet_for_storage:
+            for dem, need_kw, _, loss_frac in unmet_for_storage:
                 if rem_discharge <= 1e-9:
                     break
-                take_kw = min(rem_discharge, need_kw)
-                rem_discharge -= take_kw
-                remaining_demand_kw[dem.id] = max(0.0, remaining_demand_kw[dem.id] - take_kw)
-                # Note: visualization flow from central storage to consumer factory
+                max_sent_from_storage = need_kw / max(1e-6, 1.0 - loss_frac)
+                sent_from_storage_kw = min(rem_discharge, max_sent_from_storage)
+                delivered_to_fac_kw = sent_from_storage_kw * (1.0 - loss_frac)
+                rem_discharge -= sent_from_storage_kw
+                storage_delivered_to_factory_kwh += power_kw_to_energy_kwh(delivered_to_fac_kw, dt)
+                remaining_demand_kw[dem.id] = max(0.0, remaining_demand_kw[dem.id] - delivered_to_fac_kw)
                 dst_fac = factory_map[dem.factory_id]
                 record_flow(
                     dst_fac.id,
                     dst_fac.id,
                     storage_cfg.id,
                     "from_storage",
-                    take_kw,
+                    sent_from_storage_kw,
                     storage_cfg.operating_temp_c,
+                    loss_frac,
                 )
 
         # 5. Route eligible remaining heat to ORC
@@ -516,7 +516,6 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
             orc_rejected_heat_kwh += orc_outcome.summary.rejected_heat_kwh
             step_electricity_kwh += orc_outcome.summary.net_electricity_kwh
             last_orc_status = orc_outcome.summary.operating_status
-            last_orc_power_kw = orc_outcome.summary.net_electricity_kwh / dt
 
             for src, req_pw in orc_candidates:
                 used_pw = req_pw * orc_scale
@@ -617,7 +616,7 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
             )
         )
 
-    useful_thermal_kwh = internal_reuse_kwh + transferred_delivered_kwh + storage_discharged_kwh
+    useful_thermal_kwh = internal_reuse_kwh + transferred_delivered_kwh + storage_delivered_to_factory_kwh
     energy_savings_usd = (
         useful_thermal_kwh * settings.fuel_price_usd_per_kwh_thermal
         + electricity_generated_kwh * settings.electricity_price_usd_per_kwh
@@ -752,7 +751,7 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
             storage_energy_kwh=current_storage_energy,
             storage_coordinates=storage_cfg.coordinates,
             orc_operating_status=orc_summary.operating_status,
-            orc_electrical_output_kw=last_orc_power_kw,
+            orc_electrical_output_kw=electricity_generated_kwh / settings.duration_hours,
             orc_coordinates=orc_cfg.coordinates,
             factories=vis_factories,
             flows=vis_flows,

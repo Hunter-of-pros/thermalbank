@@ -212,6 +212,11 @@ class TestPhase7Integration(unittest.TestCase):
         self.assertAlmostEqual(vis.storage_fill_pct, result.storage_state.fill_pct, places=6)
         self.assertAlmostEqual(vis.storage_energy_kwh, result.storage_state.final_energy_kwh, places=6)
         self.assertEqual(vis.orc_operating_status, result.orc_state.operating_status)
+        self.assertAlmostEqual(
+            vis.orc_electrical_output_kw,
+            result.orc_state.net_electricity_kwh / settings.duration_hours,
+            places=6,
+        )
 
         duration = settings.duration_hours
         flow_totals: dict[str, float] = {}

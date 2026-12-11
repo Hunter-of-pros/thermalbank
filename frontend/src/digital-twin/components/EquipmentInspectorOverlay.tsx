@@ -36,6 +36,15 @@ export function EquipmentInspectorOverlay({
         )
       : [];
 
+  const hasValidInspection =
+    visualization !== null &&
+    inspected !== null &&
+    (inspected.kind === "storage" ||
+      inspected.kind === "orc" ||
+      (inspected.kind === "pipe" && selectedFlow !== null) ||
+      ((inspected.kind === "factory" || inspected.kind === "heat_exchanger") &&
+        selectedFactory !== null));
+
   return (
     <div
       style={{
@@ -78,7 +87,7 @@ export function EquipmentInspectorOverlay({
         </div>
 
         {/* Selected Factory / Equipment Inspector Card */}
-        {visualization && inspected && (
+        {hasValidInspection && visualization && inspected && (
           <div
             style={{
               width: "300px",

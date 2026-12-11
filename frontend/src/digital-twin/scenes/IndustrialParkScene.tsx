@@ -78,6 +78,21 @@ export function IndustrialParkScene({
     }
   }, [selectedFactoryId]);
 
+  useEffect(() => {
+    setInspected((prev) => {
+      if (!prev || !visualization) return null;
+      if (prev.kind === "pipe") {
+        const exists = visualization.flows.some((fl) => fl.flow_id === prev.flowId);
+        return exists ? prev : null;
+      }
+      if (prev.kind === "factory" || prev.kind === "heat_exchanger") {
+        const exists = visualization.factories.some((f) => f.factory_id === prev.factoryId);
+        return exists ? prev : null;
+      }
+      return prev;
+    });
+  }, [visualization]);
+
   const factories = visualization ? visualization.factories : STANDBY_FACTORIES;
   const visibleFlows = visualization
     ? visualization.flows.filter(

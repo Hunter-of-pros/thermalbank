@@ -2,10 +2,10 @@
 import type { SimulationResult } from "../../../../shared/types/frontend-types";
 export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationResult> = {
   "baseline": {
-    "simulation_id": "b3b859f5-8db8-40d7-94f2-9b8bd6c89031",
+    "simulation_id": "cc3effe4-1da3-4c08-90ab-a819d13e817b",
     "scenario_name": "Baseline 24h Simulated Industrial Park",
     "status": "completed",
-    "created_at": "2026-12-11T14:57:56.485827Z",
+    "created_at": "2026-12-11T15:43:11.383886Z",
     "settings": {
       "duration_hours": 24.0,
       "timestep_hours": 1.0,
@@ -42,7 +42,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
     },
     "allocations": [
       {
-        "id": "345c5138-1456-4d69-bece-9d79c606bb20",
+        "id": "16a3c2c9-8d67-4cdb-bebb-194212d41846",
         "source_id": "22222222-2222-4222-8222-222222222201",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "thermal_storage",
@@ -57,7 +57,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.7
       },
       {
-        "id": "6fd6f1d4-ab59-4ff4-8ad5-85f52e853aee",
+        "id": "eb5cf1a3-198f-4eb1-9d64-d82c676a701a",
         "source_id": "22222222-2222-4222-8222-222222222202",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "thermal_storage",
@@ -72,7 +72,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.7
       },
       {
-        "id": "217bee21-9ba4-455a-8c8a-ebb3504bcc7f",
+        "id": "fa034b4c-85dd-4c8e-bec3-fdb91017099c",
         "source_id": "22222222-2222-4222-8222-222222222201",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "rejected",
@@ -87,7 +87,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.0
       },
       {
-        "id": "e0556dea-83fb-44d5-b64d-e432ddd60600",
+        "id": "46773168-935f-4929-bf33-09d10b62ded9",
         "source_id": "22222222-2222-4222-8222-222222222202",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "rejected",
@@ -102,7 +102,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.0
       },
       {
-        "id": "ff5d5a4b-db90-4ec2-aaf9-59d426ce7dd7",
+        "id": "57ab610c-fdb4-47d1-bb52-c3123fbea302",
         "source_id": "22222222-2222-4222-8222-222222222201",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "orc_unit",
@@ -117,7 +117,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.6
       },
       {
-        "id": "738dc6c4-fd74-48b9-ac48-61aac7319d14",
+        "id": "67d8bb3b-a9dc-49e4-b41b-a788097fc1eb",
         "source_id": "22222222-2222-4222-8222-222222222202",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "orc_unit",
@@ -132,7 +132,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.6
       },
       {
-        "id": "8afb421c-9257-48c2-b43b-72982ca58cf2",
+        "id": "474c751d-e80b-4609-ab94-943929f0cc36",
         "source_id": "22222222-2222-4222-8222-222222222201",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "factory_transfer",
@@ -147,7 +147,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.9600594191329169
       },
       {
-        "id": "e0bd4872-9dc8-40f1-b7a4-4e736176a01c",
+        "id": "340d906c-e8d8-46c1-848e-420a218c3c7f",
         "source_id": "22222222-2222-4222-8222-222222222201",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "factory_transfer",
@@ -162,7 +162,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.8100594191329169
       },
       {
-        "id": "eaf42b25-2e30-4cad-82fa-3eefecaebc1f",
+        "id": "cdfdb493-e1f6-415d-8912-f033fef3431d",
         "source_id": "22222222-2222-4222-8222-222222222203",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "internal_reuse",
@@ -177,7 +177,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 1.0
       },
       {
-        "id": "2ae0450c-aa04-4545-9bd3-c39592f8e6d1",
+        "id": "390be9f3-d89f-441d-ad94-34ba5fcf42ee",
         "source_id": "22222222-2222-4222-8222-222222222201",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "factory_transfer",
@@ -192,7 +192,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.9763185198942296
       },
       {
-        "id": "0efc3490-0315-4b6d-b341-0d4df0c997b5",
+        "id": "7cdc860c-9685-4055-92de-ecfad66081f6",
         "source_id": "22222222-2222-4222-8222-222222222203",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "factory_transfer",
@@ -207,7 +207,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.975068844792108
       },
       {
-        "id": "16040610-d8bc-4574-b1a0-1aceebf58f7f",
+        "id": "c08ff70e-b82f-49bc-af9d-d9154c05bf88",
         "source_id": "22222222-2222-4222-8222-222222222203",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "factory_transfer",
@@ -222,7 +222,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.825068844792108
       },
       {
-        "id": "08a3b9cc-14e7-4639-b127-01db5019702a",
+        "id": "b1b18d05-a76c-4e7c-9e4e-7898af734280",
         "source_id": "22222222-2222-4222-8222-222222222204",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "factory_transfer",
@@ -237,7 +237,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.825068844792108
       },
       {
-        "id": "3c91f463-8351-4212-b369-025372d79d88",
+        "id": "6fae150d-1492-483d-9464-042f2c79a958",
         "source_id": "22222222-2222-4222-8222-222222222201",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "target_type": "factory_transfer",
@@ -252,7 +252,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.8263185198942296
       },
       {
-        "id": "89b4a058-63ac-4598-b25d-211e438aaa1c",
+        "id": "7f451a11-aea3-4ceb-9517-5f1749bd5eba",
         "source_id": "22222222-2222-4222-8222-222222222204",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "thermal_storage",
@@ -267,7 +267,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.7
       },
       {
-        "id": "878ec92b-b6b1-416e-bc9c-5b6879cdb376",
+        "id": "17e50cf1-7016-46cb-95f7-ca911af5de8f",
         "source_id": "22222222-2222-4222-8222-222222222204",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "orc_unit",
@@ -282,7 +282,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.6
       },
       {
-        "id": "74b7cb44-63ed-4852-addc-0c64e7f1391e",
+        "id": "9d6d2337-612a-4004-8401-6c5d82d4aaa8",
         "source_id": "22222222-2222-4222-8222-222222222203",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "thermal_storage",
@@ -297,7 +297,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.7
       },
       {
-        "id": "315cb93e-1b9a-4bed-ab27-e209b6483a24",
+        "id": "41931584-75e2-4e6b-9918-678eb412e1ea",
         "source_id": "22222222-2222-4222-8222-222222222203",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "orc_unit",
@@ -312,7 +312,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.6
       },
       {
-        "id": "029f499a-af95-446e-9fb4-702d33c48eab",
+        "id": "ea55cf52-27f9-4374-8433-2c7ca4ed7b30",
         "source_id": "22222222-2222-4222-8222-222222222203",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "rejected",
@@ -327,7 +327,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "priority_score": 0.0
       },
       {
-        "id": "b35de635-1610-47c3-914e-63960888ed7d",
+        "id": "e7920dd3-c51b-48c1-b2cc-3caae8aa784e",
         "source_id": "22222222-2222-4222-8222-222222222204",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "target_type": "rejected",
@@ -344,7 +344,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
     ],
     "transfers": [
       {
-        "id": "ddd6f5c2-5c1d-4660-a480-bf7e96845063",
+        "id": "78255f2d-ca15-4d00-90c0-da9f0d457490",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "destination_factory_id": "11111111-1111-4111-8111-111111111104",
         "source_id": "22222222-2222-4222-8222-222222222201",
@@ -361,7 +361,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "status": "active"
       },
       {
-        "id": "33d7d8cc-a400-465a-80c8-45cc8b3fba22",
+        "id": "1ab526e5-65c5-475a-a34f-f345922f0e59",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "destination_factory_id": "11111111-1111-4111-8111-111111111104",
         "source_id": "22222222-2222-4222-8222-222222222201",
@@ -378,7 +378,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "status": "active"
       },
       {
-        "id": "42bcc228-17f5-471c-b154-05edba60e2ba",
+        "id": "7df74c73-cc16-4de3-a423-a5f005b47fbc",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "destination_factory_id": "11111111-1111-4111-8111-111111111103",
         "source_id": "22222222-2222-4222-8222-222222222201",
@@ -395,7 +395,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "status": "active"
       },
       {
-        "id": "621e7383-b38e-41d7-aacb-65e19327ac85",
+        "id": "640c0985-b161-4672-a686-f7813ff0e5fb",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "destination_factory_id": "11111111-1111-4111-8111-111111111104",
         "source_id": "22222222-2222-4222-8222-222222222203",
@@ -412,7 +412,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "status": "active"
       },
       {
-        "id": "2f492ac9-dbcd-41f4-8a80-f452e7c80d31",
+        "id": "e9e8de7a-1758-47d7-95aa-9064eade866a",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "destination_factory_id": "11111111-1111-4111-8111-111111111104",
         "source_id": "22222222-2222-4222-8222-222222222203",
@@ -429,7 +429,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "status": "active"
       },
       {
-        "id": "8181442f-86f4-456e-84be-5a34f72c3be4",
+        "id": "26644a3b-f464-4412-9c3a-2822bde796a1",
         "source_factory_id": "11111111-1111-4111-8111-111111111102",
         "destination_factory_id": "11111111-1111-4111-8111-111111111104",
         "source_id": "22222222-2222-4222-8222-222222222204",
@@ -446,7 +446,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "status": "active"
       },
       {
-        "id": "bf266574-51ac-471d-9acb-3675bb1f7f5c",
+        "id": "018fab3f-3ca6-4ce0-875f-223a59d408df",
         "source_factory_id": "11111111-1111-4111-8111-111111111101",
         "destination_factory_id": "11111111-1111-4111-8111-111111111103",
         "source_id": "22222222-2222-4222-8222-222222222201",
@@ -699,8 +699,8 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
       }
     ],
     "visualization": {
-      "simulation_id": "b3b859f5-8db8-40d7-94f2-9b8bd6c89031",
-      "timestamp": "2026-12-11T14:57:56.485827Z",
+      "simulation_id": "cc3effe4-1da3-4c08-90ab-a819d13e817b",
+      "timestamp": "2026-12-11T15:43:11.383886Z",
       "storage_fill_pct": 95.0,
       "storage_energy_kwh": 23750.0,
       "storage_coordinates": {
@@ -711,7 +711,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
         "longitude": 72.5728
       },
       "orc_operating_status": "generating",
-      "orc_electrical_output_kw": 732.5516817254141,
+      "orc_electrical_output_kw": 483.51150497470536,
       "orc_coordinates": {
         "x_m": 25.0,
         "y_m": 0.0,
@@ -783,7 +783,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
       ],
       "flows": [
         {
-          "flow_id": "648c2e0f-8da8-4b10-a7bd-1e9684df7b1c",
+          "flow_id": "bcece8d6-1609-44d9-b53a-1f25442c05bc",
           "source_factory_id": "11111111-1111-4111-8111-111111111101",
           "destination_factory_id": null,
           "destination_entity_id": "44444444-4444-4444-8444-444444444401",
@@ -807,7 +807,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 310.49097483888795
         },
         {
-          "flow_id": "cfc8e14b-98ae-4fdc-8ef0-c71067fae170",
+          "flow_id": "1682a1a7-c0f2-4710-878d-07cb5376fae0",
           "source_factory_id": "11111111-1111-4111-8111-111111111101",
           "destination_factory_id": null,
           "destination_entity_id": null,
@@ -831,7 +831,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 310.4594435248184
         },
         {
-          "flow_id": "a7de8e7d-90b9-4aa8-9643-738235baf598",
+          "flow_id": "83067bb1-9dcd-49fe-958c-89318641c0d5",
           "source_factory_id": "11111111-1111-4111-8111-111111111101",
           "destination_factory_id": null,
           "destination_entity_id": "55555555-5555-4555-8555-555555555501",
@@ -855,7 +855,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 294.85676191285563
         },
         {
-          "flow_id": "f5e5628c-e3ec-4529-aed0-3e57bb532d4b",
+          "flow_id": "a413d015-3f40-4c1f-bd77-b7c736a62494",
           "source_factory_id": "11111111-1111-4111-8111-111111111101",
           "destination_factory_id": "11111111-1111-4111-8111-111111111104",
           "destination_entity_id": "33333333-3333-4333-8333-333333333304",
@@ -879,7 +879,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 340.0
         },
         {
-          "flow_id": "a6ba1078-b7c3-4c96-96d2-cbd4a2b546d3",
+          "flow_id": "651392b4-f70a-45af-bb45-18d4f9d34a21",
           "source_factory_id": "11111111-1111-4111-8111-111111111101",
           "destination_factory_id": "11111111-1111-4111-8111-111111111104",
           "destination_entity_id": "33333333-3333-4333-8333-333333333305",
@@ -903,7 +903,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 340.0
         },
         {
-          "flow_id": "f44eae6f-769d-404d-8f57-df5de6fd7e3c",
+          "flow_id": "c2a32a11-4489-49a3-aa7d-38dafa84d144",
           "source_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_entity_id": "33333333-3333-4333-8333-333333333301",
@@ -927,7 +927,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 460.0
         },
         {
-          "flow_id": "934aae15-7db8-4f60-9582-8fa3eac2f3c5",
+          "flow_id": "c611dbe7-20d9-4eb3-9299-4b2ec22385d3",
           "source_factory_id": "11111111-1111-4111-8111-111111111101",
           "destination_factory_id": "11111111-1111-4111-8111-111111111103",
           "destination_entity_id": "33333333-3333-4333-8333-333333333302",
@@ -951,7 +951,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 340.0000000000001
         },
         {
-          "flow_id": "1f758493-2399-4b0c-a6c6-08ff52815354",
+          "flow_id": "b82b1391-8c47-4224-8d02-2505f2947925",
           "source_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_factory_id": "11111111-1111-4111-8111-111111111104",
           "destination_entity_id": "33333333-3333-4333-8333-333333333304",
@@ -975,7 +975,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 459.99999999999994
         },
         {
-          "flow_id": "3c2935a0-7845-4aac-a9c0-2af98d284ef2",
+          "flow_id": "396bf322-5c12-4275-afe3-2e6f2aa26ac4",
           "source_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_factory_id": "11111111-1111-4111-8111-111111111104",
           "destination_entity_id": "33333333-3333-4333-8333-333333333305",
@@ -999,7 +999,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 445.50750247523325
         },
         {
-          "flow_id": "af777e16-ea2c-416d-8745-c954b533f485",
+          "flow_id": "4dcb0bc9-c9d9-446b-a014-6cf06b90cd61",
           "source_factory_id": "11111111-1111-4111-8111-111111111101",
           "destination_factory_id": "11111111-1111-4111-8111-111111111103",
           "destination_entity_id": "33333333-3333-4333-8333-333333333303",
@@ -1023,7 +1023,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 340.00000000000006
         },
         {
-          "flow_id": "0dc149f2-1a13-4737-8b42-086490a3782d",
+          "flow_id": "2f78ef5c-b653-4cd7-951d-c83916f8b5ae",
           "source_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_factory_id": null,
           "destination_entity_id": "44444444-4444-4444-8444-444444444401",
@@ -1047,7 +1047,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 301.4073240227545
         },
         {
-          "flow_id": "73e041f1-d862-4d67-9e3e-bad4ab68b0ac",
+          "flow_id": "7a0517b3-00bc-4d13-9f66-3729ac4e985b",
           "source_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_factory_id": null,
           "destination_entity_id": "55555555-5555-4555-8555-555555555501",
@@ -1071,7 +1071,7 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 305.97831154994657
         },
         {
-          "flow_id": "5a78adc1-69a3-4fa1-969d-7f138747df9f",
+          "flow_id": "3acf8971-2098-4cad-a40d-7a0ed8c05b00",
           "source_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_factory_id": null,
           "destination_entity_id": null,
@@ -1098,10 +1098,10 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
     }
   },
   "discharge": {
-    "simulation_id": "88bfc436-9468-425f-875a-604258f37118",
+    "simulation_id": "d2ad72e3-b376-4099-b753-5fdb0a659a3f",
     "scenario_name": "Night Storage Discharge (Simulated)",
     "status": "completed",
-    "created_at": "2026-12-11T14:57:56.488168Z",
+    "created_at": "2026-12-11T15:43:11.386169Z",
     "settings": {
       "duration_hours": 24.0,
       "timestep_hours": 1.0,
@@ -1133,8 +1133,8 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
       "rejected_heat_kwh": 0.0,
       "conservation_residual_kwh": 0.0,
       "is_balanced": true,
-      "energy_savings_usd": 225.61588461426481,
-      "co2_avoided_kg": 992.7098923027652
+      "energy_savings_usd": 221.0443727578453,
+      "co2_avoided_kg": 972.5952401345194
     },
     "allocations": [],
     "transfers": [],
@@ -1374,8 +1374,8 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
       }
     ],
     "visualization": {
-      "simulation_id": "88bfc436-9468-425f-875a-604258f37118",
-      "timestamp": "2026-12-11T14:57:56.488168Z",
+      "simulation_id": "d2ad72e3-b376-4099-b753-5fdb0a659a3f",
+      "timestamp": "2026-12-11T15:43:11.386169Z",
       "storage_fill_pct": 10.0,
       "storage_energy_kwh": 2500.0,
       "storage_coordinates": {
@@ -1458,11 +1458,11 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
       ],
       "flows": [
         {
-          "flow_id": "3bcd1f81-7ee3-4946-ba30-659bd6008e4a",
+          "flow_id": "99ac61b5-907e-4c08-97b2-48afbeb0d98b",
           "source_factory_id": "11111111-1111-4111-8111-111111111104",
           "destination_factory_id": "11111111-1111-4111-8111-111111111104",
           "destination_entity_id": "44444444-4444-4444-8444-444444444401",
-          "heat_flow_power_kw": 100.84009896295817,
+          "heat_flow_power_kw": 100.60897699321215,
           "flow_type": "from_storage",
           "flow_status": "active",
           "source_coordinates": {
@@ -1482,11 +1482,11 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 280.0
         },
         {
-          "flow_id": "3951c1ed-adbf-424d-90c7-02bc94d49f9d",
+          "flow_id": "d2980b60-3704-4197-a228-1e9616ca4e6b",
           "source_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_factory_id": "11111111-1111-4111-8111-111111111102",
           "destination_entity_id": "44444444-4444-4444-8444-444444444401",
-          "heat_flow_power_kw": 38.958333333333336,
+          "heat_flow_power_kw": 39.80321457780838,
           "flow_type": "from_storage",
           "flow_status": "active",
           "source_coordinates": {
@@ -1506,11 +1506,11 @@ export const SIMULATION_SCENARIOS: Record<"baseline" | "discharge", SimulationRe
           "temperature_c": 280.0
         },
         {
-          "flow_id": "e22e46bc-64fd-40b8-9fe6-b7e9d38829e8",
+          "flow_id": "93df89d8-fb63-4929-93fb-1db677ab8b85",
           "source_factory_id": "11111111-1111-4111-8111-111111111103",
           "destination_factory_id": "11111111-1111-4111-8111-111111111103",
           "destination_entity_id": "44444444-4444-4444-8444-444444444401",
-          "heat_flow_power_kw": 46.666666666666664,
+          "heat_flow_power_kw": 47.601045607533486,
           "flow_type": "from_storage",
           "flow_status": "active",
           "source_coordinates": {
