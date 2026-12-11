@@ -146,6 +146,7 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
 
     elapsed_hours = 0.0
     for step_idx, dt in enumerate(dt_list):
+        day_of_week = int(elapsed_hours // 24) % 7
         hour_of_day = int(elapsed_hours) % 24
         elapsed_hours += dt
 
@@ -164,7 +165,11 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
         step_source_orc_kw: dict[UUID, float] = defaultdict(float)
         for src in sources:
             fac = factory_map[src.factory_id]
-            cf = fac.operating_schedule.capacity_factor if is_factory_operating(fac.operating_schedule, hour_of_day) else 0.0
+            cf = (
+                fac.operating_schedule.capacity_factor
+                if is_factory_operating(fac.operating_schedule, hour_of_day, day_of_week=day_of_week)
+                else 0.0
+            )
             gross_kw, rec_kw, unrec_kw = calculate_recovery_breakdown_kw(
                 src, settings.ambient_temp_c, cf
             )
@@ -179,7 +184,7 @@ def run_simulation(request: SimulationEngineInput) -> SimulationResultData:
         remaining_demand_kw: dict[UUID, float] = {}
         for dem in demands:
             fac = factory_map[dem.factory_id]
-            operating = is_factory_operating(fac.operating_schedule, hour_of_day)
+            operating = is_factory_operating(fac.operating_schedule, hour_of_day, day_of_week=day_of_week)
             req_kw = dem.required_power_kw * fac.operating_schedule.capacity_factor if operating else 0.0
             remaining_demand_kw[dem.id] = req_kw
             factory_demand_kwh[fac.id] += req_kw * dt

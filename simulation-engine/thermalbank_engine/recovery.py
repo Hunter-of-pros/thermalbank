@@ -37,8 +37,18 @@ def power_kw_to_energy_kwh(power_kw: float, duration_hours: float) -> float:
     return float(max(0.0, power_kw) * duration_hours)
 
 
-def is_factory_operating(schedule: OperatingScheduleData, hour_of_day: int) -> bool:
-    """Return True when the factory operates during the given 0..23 hour."""
+def is_factory_operating(
+    schedule: OperatingScheduleData,
+    hour_of_day: int,
+    day_of_week: int | None = None,
+) -> bool:
+    """Return True when the factory operates during the given hour (0..23) and optional day (0..6)."""
+    active_days = max(0, min(7, int(schedule.days_per_week)))
+    if active_days == 0:
+        return False
+    if day_of_week is not None and (day_of_week % 7) >= active_days:
+        return False
+
     hour = hour_of_day % 24
     start = schedule.start_hour % 24
     end = schedule.end_hour

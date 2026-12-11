@@ -1232,6 +1232,90 @@ class TestPhase8BPhysicsCorrections(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ORC conservation"):
             verify_energy_balance(EnergyBalanceData(**{**base.__dict__, "orc_rejected_heat_kwh": 50.0}))
 
+    def test_weekly_operating_schedule_respects_days_per_week_over_168h(self) -> None:
+        sched_5d = OperatingScheduleData(start_hour=0, end_hour=24, days_per_week=5, capacity_factor=1.0)
+        for d in range(5):
+            self.assertTrue(is_factory_operating(sched_5d, hour_of_day=12, day_of_week=d))
+        for d in (5, 6):
+            self.assertFalse(is_factory_operating(sched_5d, hour_of_day=12, day_of_week=d))
+
+        storage = StorageConfigurationData(
+            id=uuid4(),
+            name="TES",
+            medium="molten_salt",
+            capacity_kwh=10000.0,
+            initial_energy_kwh=2000.0,
+            min_soc_pct=10.0,
+            max_soc_pct=95.0,
+            max_charge_power_kw=2000.0,
+            max_discharge_power_kw=2000.0,
+            charge_efficiency_pct=94.0,
+            discharge_efficiency_pct=92.0,
+            hourly_loss_pct=0.0,
+            operating_temp_c=320.0,
+            coordinates=CoordinatesData(100.0, 0.0, 0.0),
+        )
+        orc = ORCConfigurationData(
+            id=uuid4(),
+            name="ORC",
+            working_fluid="r245fa",
+            min_input_temp_c=120.0,
+            nominal_input_temp_c=220.0,
+            min_thermal_input_kw=100.0,
+            max_thermal_input_kw=1500.0,
+            electrical_efficiency_pct=16.5,
+            parasitic_load_pct=6.0,
+            is_enabled=False,
+            coordinates=CoordinatesData(30.0, 0.0, 0.0),
+        )
+
+        def _run_for_days(days: int):
+            fac = FactoryData(
+                id=uuid4(),
+                name=f"Factory_{days}d",
+                factory_type="cement",
+                role="producer",
+                coordinates=CoordinatesData(0.0, 0.0, 0.0),
+                operating_schedule=OperatingScheduleData(0, 24, days, 1.0),
+                is_active=True,
+            )
+            src = HeatSourceData(
+                id=uuid4(),
+                factory_id=fac.id,
+                name="Kiln",
+                source_type="kiln_exhaust",
+                thermal_power_kw=1000.0,
+                recoverable_power_kw=500.0,
+                temperature_c=360.0,
+                min_recoverable_temp_c=120.0,
+                availability_factor=1.0,
+                is_active=True,
+            )
+            return run_simulation(
+                SimulationEngineInput(
+                    simulation_id=uuid4(),
+                    scenario_name=f"168h_{days}d",
+                    factories=[fac],
+                    heat_sources=[src],
+                    heat_demands=[],
+                    storage_config=storage,
+                    orc_config=orc,
+                    settings=self._settings(duration_hours=168.0),
+                    include_visualization=False,
+                )
+            )
+
+        res_5d = _run_for_days(5)
+        res_7d = _run_for_days(7)
+        self.assertTrue(res_5d.energy_balance.is_balanced)
+        self.assertTrue(res_7d.energy_balance.is_balanced)
+        self.assertAlmostEqual(res_5d.energy_balance.total_waste_heat_kwh, 5 * 24 * 1000.0, places=4)
+        self.assertAlmostEqual(res_5d.energy_balance.total_recoverable_heat_kwh, 5 * 24 * 500.0, places=4)
+        self.assertAlmostEqual(res_7d.energy_balance.total_waste_heat_kwh, 7 * 24 * 1000.0, places=4)
+        self.assertAlmostEqual(res_7d.energy_balance.total_recoverable_heat_kwh, 7 * 24 * 500.0, places=4)
+        # Non-operating days (hours 120..167) emit zero recoverable heat
+        self.assertTrue(all(pt.recoverable_heat_kwh == 0.0 for pt in res_5d.timestep_series[120:]))
+
 
 if __name__ == "__main__":
     unittest.main()

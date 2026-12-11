@@ -315,6 +315,128 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
             )
             for a in payload.ai_allocations
         ]
+    elif s_cfg.optimization_mode.value != "rule_based":
+        objective_map = {
+            "cost_minimization": "maximize_savings",
+            "co2_minimization": "minimize_co2",
+            "exergy_maximization": "maximize_heat_recovery",
+        }
+        ai_objective = objective_map.get(s_cfg.optimization_mode.value)
+        resolved_ai_allocs: list | None = None
+        if ai_objective is not None:
+            try:
+                ai_engine_dir = str(_REPO_ROOT / "ai-engine")
+                if ai_engine_dir not in sys.path:
+                    sys.path.insert(0, ai_engine_dir)
+                from contracts import (
+                    FactoryData as AIFactoryData,
+                    HeatDemandData as AIHeatDemandData,
+                    HeatSourceData as AIHeatSourceData,
+                )
+                from optimization import optimize_heat_allocation
+
+                ai_factories = [
+                    AIFactoryData(
+                        id=f.id,
+                        name=f.name,
+                        factory_type=f.factory_type,
+                        role=f.role,
+                        coordinates=f.coordinates,
+                        is_active=f.is_active,
+                    )
+                    for f in factories
+                ]
+                ai_sources = [
+                    AIHeatSourceData(
+                        id=s.id,
+                        factory_id=s.factory_id,
+                        name=s.name,
+                        source_type=s.source_type,
+                        thermal_power_kw=float(s.thermal_power_kw),
+                        recoverable_power_kw=float(s.recoverable_power_kw),
+                        temperature_c=float(s.temperature_c),
+                        min_recoverable_temp_c=float(s.min_recoverable_temp_c),
+                        availability_factor=float(s.availability_factor),
+                        is_active=s.is_active,
+                    )
+                    for s in sources
+                ]
+                ai_demands = [
+                    AIHeatDemandData(
+                        id=d.id,
+                        factory_id=d.factory_id,
+                        name=d.name,
+                        process_type=d.process_type,
+                        required_power_kw=float(d.required_power_kw),
+                        required_temperature_c=float(d.required_temperature_c),
+                        max_temperature_c=float(d.max_temperature_c) if d.max_temperature_c is not None else None,
+                        priority=int(d.priority),
+                        flexible=bool(d.flexible),
+                        is_active=d.is_active,
+                    )
+                    for d in demands
+                ]
+                storage_dict = (
+                    {
+                        "id": str(storage_source.id),
+                        "name": storage_source.name,
+                        "medium": storage_source.medium.value if hasattr(storage_source.medium, "value") else storage_source.medium,
+                        "capacity_kwh": float(storage_source.capacity_kwh),
+                        "operating_temp_c": float(storage_source.operating_temp_c),
+                        "max_charge_power_kw": float(storage_source.max_charge_power_kw),
+                        "max_discharge_power_kw": float(storage_source.max_discharge_power_kw),
+                    }
+                    if storage_source
+                    else {}
+                )
+                orc_dict = (
+                    {
+                        "id": str(orc_source.id),
+                        "name": orc_source.name,
+                        "min_input_temp_c": float(orc_source.min_input_temp_c),
+                        "min_thermal_input_kw": float(orc_source.min_thermal_input_kw),
+                        "max_thermal_input_kw": float(orc_source.max_thermal_input_kw),
+                        "electrical_efficiency_pct": float(orc_source.electrical_efficiency_pct),
+                    }
+                    if orc_source
+                    else {}
+                )
+                ai_opt_res = optimize_heat_allocation(
+                    factories=ai_factories,
+                    heat_sources=ai_sources,
+                    heat_demands=ai_demands,
+                    storage_config=storage_dict,
+                    orc_config=orc_dict,
+                    settings=s_cfg.model_dump(mode="json"),
+                    objective=ai_objective,  # type: ignore[arg-type]
+                )
+                if ai_opt_res.solver_status != "fallback_heuristic" and ai_opt_res.allocations:
+                    resolved_ai_allocs = [
+                        engine_contracts.HeatAllocationData(
+                            id=a.id,
+                            source_id=a.source_id,
+                            source_factory_id=a.source_factory_id,
+                            target_type=a.target_type,
+                            target_id=a.target_id,
+                            target_factory_id=a.target_factory_id,
+                            allocated_power_kw=float(a.allocated_power_kw),
+                            allocated_energy_kwh=float(a.allocated_energy_kwh),
+                            source_temp_c=float(a.source_temp_c),
+                            delivered_temp_c=float(a.delivered_temp_c),
+                            transfer_loss_kw=float(a.transfer_loss_kw),
+                            distance_m=float(a.distance_m),
+                            priority_score=float(a.priority_score),
+                        )
+                        for a in ai_opt_res.allocations
+                    ]
+            except Exception:
+                resolved_ai_allocs = None
+
+        if resolved_ai_allocs is not None:
+            ai_allocations_data = resolved_ai_allocs
+        else:
+            # Never mislabel rule-based fallback results as AI-generated
+            settings_data = dataclasses.replace(settings_data, optimization_mode="rule_based")
 
     factory_data_list = [
         engine_contracts.FactoryData(

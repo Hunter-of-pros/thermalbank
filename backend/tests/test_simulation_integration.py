@@ -329,3 +329,46 @@ def test_db_mutation_changes_simulation_and_invalid_db_records_error_cleanly() -
                 assert src_row is not None
                 src_row.recoverable_power_kw = original_recoverable
                 db.commit()
+
+
+def test_ai_matching_and_optimization_integrated_with_simulation(monkeypatch) -> None:
+    with TestClient(app) as client:
+        # 1. AI match-heat returns real temperature-compatible matches on seeded DB factories
+        match_res = client.post(
+            "/api/v1/ai/match-heat",
+            json={"min_temp_approach_c": 15.0, "max_distance_m": 1000.0, "pipe_loss_per_100m_pct": 1.5},
+        )
+        assert match_res.status_code == 200
+        matches = match_res.json()["matches"]
+        assert len(matches) >= 1
+
+        # 2. All three AI optimization modes invoke ai-engine and preserve energy conservation
+        for mode in ("cost_minimization", "co2_minimization", "exergy_maximization"):
+            ai_settings = {**_base_settings(duration_hours=24.0), "optimization_mode": mode}
+            ai_run = client.post(
+                "/api/v1/simulation/run",
+                json={"scenario_name": f"AI Integrated {mode}", "settings": ai_settings, "include_visualization": True},
+            )
+            assert ai_run.status_code == 200
+            ai_body = ai_run.json()
+            _assert_conserved_and_vis_matches(ai_body)
+            assert ai_body["settings"]["optimization_mode"] == mode
+            assert ai_body["energy_balance"]["transferred_heat_delivered_kwh"] > 0.0
+
+        ai_settings = {**_base_settings(duration_hours=24.0), "optimization_mode": "cost_minimization"}
+
+        # 3. If AI optimization fails, backend falls back to rule_based and honestly labels optimization_mode="rule_based"
+        import optimization as ai_opt_mod
+
+        def _boom(*args, **kwargs):
+            raise RuntimeError("Simulated AI failure")
+
+        monkeypatch.setattr(ai_opt_mod, "optimize_heat_allocation", _boom)
+        fallback_run = client.post(
+            "/api/v1/simulation/run",
+            json={"scenario_name": "AI Fallback Check", "settings": ai_settings, "include_visualization": True},
+        )
+        assert fallback_run.status_code == 200
+        fb_body = fallback_run.json()
+        _assert_conserved_and_vis_matches(fb_body)
+        assert fb_body["settings"]["optimization_mode"] == "rule_based"

@@ -44,9 +44,24 @@ def optimize_heat_allocation(
         d.id: d.required_power_kw for d in heat_demands if d.is_active
     }
     source_map = {s.id: s for s in heat_sources}
+    demand_map = {d.id: d for d in heat_demands}
+    min_approach = float(settings.get("min_temp_approach_c", 15.0))
+
+    def _candidate_rank(c: Any) -> float:
+        dem = demand_map.get(c.demand_id)
+        prio_bonus = (6 - (dem.priority if dem else 3)) * 0.05
+        loss_factor = max(0.0, 1.0 - c.estimated_loss_pct / 100.0)
+        if objective == "minimize_co2":
+            return c.feasible_power_kw * loss_factor + 0.1 * c.match_score + prio_bonus
+        if objective == "maximize_heat_recovery":
+            return c.feasible_power_kw + 0.2 * c.match_score + prio_bonus
+        # maximize_savings
+        return c.match_score + 0.5 * loss_factor + prio_bonus
+
+    ranked_matches = sorted(match_result.matches, key=_candidate_rank, reverse=True)
 
     allocations: list[HeatAllocationProposal] = []
-    for candidate in match_result.matches:
+    for candidate in ranked_matches:
         avail = remaining_source_kw.get(candidate.source_id, 0.0)
         needed = remaining_demand_kw.get(candidate.demand_id, 0.0)
         if avail <= 0 or needed <= 0:
@@ -80,6 +95,7 @@ def optimize_heat_allocation(
         remaining_demand_kw[candidate.demand_id] = needed - alloc_kw
 
     storage_cap_kw = float(storage_config.get("max_charge_power_kw", 0.0)) if settings.get("enable_storage", True) else 0.0
+    storage_op_temp = float(storage_config.get("operating_temp_c", 280.0))
     orc_cap_kw = float(orc_config.get("max_thermal_input_kw", 0.0)) if settings.get("enable_orc", True) else 0.0
     orc_min_temp = float(orc_config.get("min_input_temp_c", 120.0))
 
@@ -88,7 +104,7 @@ def optimize_heat_allocation(
             continue
         src = source_map[src_id]
         duration_h = float(settings.get("duration_hours", 24))
-        if storage_cap_kw > 0:
+        if storage_cap_kw > 0 and (src.temperature_c - min_approach >= storage_op_temp):
             charge_kw = min(surplus_kw, storage_cap_kw)
             allocations.append(
                 HeatAllocationProposal(
