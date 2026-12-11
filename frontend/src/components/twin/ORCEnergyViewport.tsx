@@ -167,7 +167,14 @@ export function ORCEnergyViewport({ config, simResult }: ORCEnergyViewportProps)
           </p>
         </div>
       ) : (
-        <Canvas shadows dpr={[1, 1.75]} camera={{ position: PRESETS.orbit.pos, fov: 40 }}>
+        <div className="absolute inset-0 h-full w-full">
+        <Canvas
+          shadows
+          dpr={[1, 1.75]}
+          camera={{ position: PRESETS.orbit.pos, fov: 40 }}
+          className="h-full w-full"
+          style={{ width: "100%", height: "100%", display: "block" }}
+        >
           <color attach="background" args={["#1c1f24"]} />
           <ambientLight intensity={0.7} />
           <directionalLight position={[6, 10, 6]} intensity={1.35} castShadow />
@@ -254,6 +261,7 @@ export function ORCEnergyViewport({ config, simResult }: ORCEnergyViewportProps)
             </div>
           </Html>
         </Canvas>
+        </div>
       )}
 
       {/* Equipment Inspector Strip */}

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { WorkspaceRouteLoader } from "@/components/common/StateViews";
+import { EclipseOpeningHero } from "@/components/hero/EclipseOpeningHero";
 import { AppLayout } from "@/layouts/AppLayout";
 
 const OverviewPage = React.lazy(() =>
@@ -59,9 +60,35 @@ function LazyRoute({ children }: { children: React.ReactNode }) {
   return <React.Suspense fallback={<WorkspaceRouteLoader />}>{children}</React.Suspense>;
 }
 
+const INTRO_SEEN_KEY = "thermalbank.intro_seen.v1";
+
 export function App() {
+  const [showIntro, setShowIntro] = React.useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem(INTRO_SEEN_KEY) !== "true";
+    } catch {
+      return true;
+    }
+  });
+
+  const handleCompleteIntro = React.useCallback(() => {
+    try {
+      window.sessionStorage.setItem(INTRO_SEEN_KEY, "true");
+    } catch {
+      // Ignore storage errors
+    }
+    setShowIntro(false);
+  }, []);
+
+  React.useEffect(() => {
+    const onReplay = () => setShowIntro(true);
+    window.addEventListener("thermalbank:replay-intro", onReplay);
+    return () => window.removeEventListener("thermalbank:replay-intro", onReplay);
+  }, []);
+
   return (
     <BrowserRouter>
+      {showIntro && <EclipseOpeningHero onComplete={handleCompleteIntro} />}
       <Routes>
         <Route element={<AppLayout />}>
           <Route

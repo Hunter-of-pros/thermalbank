@@ -409,7 +409,7 @@ export function ORCEnergyPage() {
                 </p>
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={breakdownData} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
+                    <BarChart data={breakdownData} margin={{ top: 18, right: 16, left: 16, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="category" tick={{ fontSize: 11, fill: "#64748b" }} tickLine={false} />
                       <YAxis

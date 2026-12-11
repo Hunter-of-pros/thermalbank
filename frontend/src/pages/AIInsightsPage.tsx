@@ -237,7 +237,7 @@ export function AIInsightsPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl space-y-2">
             <div className="flex items-center gap-2">
-              {isMockMode && <Badge tone="amber">Simulated / Mock AI</Badge>}
+              {isMockMode && <Badge tone="amber">Simulated data · Not measured</Badge>}
               <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#0f766e]">
                 AI Insights & Demand Forecasting
               </span>
@@ -613,7 +613,7 @@ export function AIInsightsPage() {
 
                 <div className="rounded-md border bg-slate-50/70 p-3">
                   <p className="text-xs text-muted-foreground">Model Name (Backend)</p>
-                  <p className="font-semibold text-slate-900">{forecastResult.model_name}</p>
+                  <p className="break-words font-semibold text-slate-900">{forecastResult.model_name}</p>
                   <p className="text-[11px] text-muted-foreground">
                     Generated {fmtDateTime(forecastResult.generated_at)}
                   </p>

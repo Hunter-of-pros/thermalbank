@@ -165,7 +165,14 @@ export function ThermalStorageViewport({ config, simResult }: ThermalStorageView
           </p>
         </div>
       ) : (
-        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [4.8, 3.6, 5.4], fov: 40 }}>
+        <div className="absolute inset-0 h-full w-full">
+        <Canvas
+          shadows
+          dpr={[1, 1.75]}
+          camera={{ position: [4.8, 3.6, 5.4], fov: 40 }}
+          className="h-full w-full"
+          style={{ width: "100%", height: "100%", display: "block" }}
+        >
           <color attach="background" args={["#1c1f24"]} />
           <ambientLight intensity={0.7} />
           <directionalLight position={[6, 10, 6]} intensity={1.3} castShadow />
@@ -261,6 +268,7 @@ export function ThermalStorageViewport({ config, simResult }: ThermalStorageView
             </div>
           </Html>
         </Canvas>
+        </div>
       )}
 
       {/* Selected Component Telemetry Overlay */}

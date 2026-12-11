@@ -51,7 +51,7 @@ export function EnergyBalanceChart({ balance, isMock = false }: EnergyBalanceCha
       <CardContent>
         <div className="h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 8, right: 16, left: 8, bottom: 24 }}>
+            <BarChart data={data} margin={{ top: 18, right: 16, left: 16, bottom: 24 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
               <XAxis
                 dataKey="pathway"

@@ -44,7 +44,7 @@ const MOCK_SIMULATION_ID = "99999999-9999-4999-8999-999999999901";
 
 const MOCK_SIMULATION: SimulationResult = {
   simulation_id: MOCK_SIMULATION_ID,
-  scenario_name: `${samplePark.default_simulation_request.scenario_name} (Mock)`,
+  scenario_name: `${samplePark.default_simulation_request.scenario_name} (Simulated data — not measured)`,
   status: "completed",
   created_at: "2026-12-11T08:05:00Z",
   settings: samplePark.default_simulation_request.settings as SimulationResult["settings"],
@@ -552,7 +552,7 @@ export const mockApi: typeof thermalBankApi = {
       demand_id: body.demand_id ?? null,
       horizon_hours: body.horizon_hours,
       generated_at: nowIso(),
-      model_name: "mock-schedule-baseline",
+      model_name: "Mock schedule baseline (simulated)",
       points,
       total_predicted_energy_kwh: totalEnergyKwh,
       confidence_level_pct: 90,

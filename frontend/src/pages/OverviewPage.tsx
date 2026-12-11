@@ -187,16 +187,19 @@ export function OverviewPage() {
   const eb = simulation?.energy_balance ?? null;
 
   return (
-    <div className="space-y-10">
+    <div className="min-w-0 space-y-10 overflow-x-hidden">
       {/* Editorial Hero Opening */}
       <section className="relative border-b border-[#dcd6c8] pb-8">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-3xl space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={isMockMode ? "amber" : "green"} className="font-mono-tech uppercase">
-                <Activity className="h-3 w-3" />
-                {isMockMode ? "Simulated Eco-Park · Mock Mode" : "Live Backend API"}
-              </Badge>
+            <Badge
+              tone={isMockMode ? "amber" : "green"}
+              className="font-mono-tech uppercase"
+            >
+              <Activity className="h-3 w-3" />
+              {isMockMode ? "Simulated data · Not measured" : "Live Backend API"}
+            </Badge>
               {health && (
                 <Link
                   to="/settings"
@@ -488,7 +491,10 @@ export function OverviewPage() {
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              {isMockMode && <Badge tone="amber">Simulated / Mock</Badge>}
+              {isMockMode && <Badge tone="amber">Simulated data · Not measured</Badge>}
+              {!isMockMode && (!simulation || health?.simulation_engine === "error") && (
+                <Badge tone="amber">Simulation unavailable</Badge>
+              )}
               <Link
                 to="/ai-insights"
                 className="inline-flex items-center gap-1 font-mono-tech text-xs text-[#0f766e] hover:underline"

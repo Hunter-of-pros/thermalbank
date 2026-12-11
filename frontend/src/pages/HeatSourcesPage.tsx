@@ -199,7 +199,7 @@ export function HeatSourcesPage() {
                     <TD>{humanize(s.source_type)}</TD>
                     <TD>{fmtPower(s.thermal_power_kw)}</TD>
                     <TD className="font-medium text-emerald-700">{fmtPower(s.recoverable_power_kw)}</TD>
-                    <TD>{fmtTemp(s.temperature_c)}</TD>
+                    <TD className="whitespace-nowrap">{fmtTemp(s.temperature_c)}</TD>
                     <TD>{fmtPct(s.availability_factor * 100, 0)}</TD>
                     <TD>
                       <Badge tone={s.is_active ? "green" : "neutral"}>
