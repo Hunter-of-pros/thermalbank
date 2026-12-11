@@ -1,5 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/layouts/AppLayout";
+import { FactoriesPage } from "@/pages/FactoriesPage";
+import { FactoryDetailPage } from "@/pages/FactoryDetailPage";
+import { FactoryFormPage } from "@/pages/FactoryFormPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { SectionPlaceholderPage } from "@/pages/SectionPlaceholderPage";
 
@@ -9,16 +12,10 @@ export function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<OverviewPage />} />
-          <Route
-            path="factories"
-            element={
-              <SectionPlaceholderPage
-                title="Factories"
-                description="Manage industrial park facilities, roles, coordinates, and operating schedules."
-                endpointHint="/api/v1/factories"
-              />
-            }
-          />
+          <Route path="factories" element={<FactoriesPage />} />
+          <Route path="factories/new" element={<FactoryFormPage />} />
+          <Route path="factories/:factoryId" element={<FactoryDetailPage />} />
+          <Route path="factories/:factoryId/edit" element={<FactoryFormPage />} />
           <Route
             path="heat-sources"
             element={
