@@ -1,5 +1,6 @@
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useState } from "react";
+import { CameraAndLightingRig } from "../components/CameraAndLightingRig";
 import { EquipmentInspectorOverlay } from "../components/EquipmentInspectorOverlay";
 import { FactoryFacility } from "../components/FactoryFacility";
 import { HeatFlowPipe } from "../components/HeatFlowPipe";
@@ -99,6 +100,7 @@ export function IndustrialParkScene({
         camera={{ position: [0, 145, 240], fov: 45, near: 1, far: 2500 }}
         onPointerMissed={() => setInspected(null)}
       >
+        <CameraAndLightingRig />
         <IndustrialEnvironment />
 
         {factories.map((node) => (
@@ -108,7 +110,13 @@ export function IndustrialParkScene({
             isSelected={
               inspected?.kind === "factory" && inspected.factoryId === node.factory_id
             }
+            isHeatExchangerSelected={
+              inspected?.kind === "heat_exchanger" && inspected.factoryId === node.factory_id
+            }
             onSelect={handleFactorySelect}
+            onSelectHeatExchanger={(factoryId, label) =>
+              setInspected({ kind: "heat_exchanger", factoryId, label })
+            }
           />
         ))}
 

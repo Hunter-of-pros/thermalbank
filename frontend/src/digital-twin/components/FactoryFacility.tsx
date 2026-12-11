@@ -1,11 +1,14 @@
 import { Html } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import type { Factory3DNode, FactoryType } from "../types";
+import { HeatExchangerUnit } from "./HeatExchangerUnit";
 
 interface FactoryFacilityProps {
   node: Factory3DNode;
   isSelected: boolean;
+  isHeatExchangerSelected?: boolean;
   onSelect: (factoryId: string) => void;
+  onSelectHeatExchanger?: (factoryId: string, factoryName: string) => void;
 }
 
 const FACTORY_ACCENT: Record<FactoryType, string> = {
@@ -14,28 +17,6 @@ const FACTORY_ACCENT: Record<FactoryType, string> = {
   textile: "#38bdf8",
   food_processing: "#34d399",
 };
-
-function HeatExchangerSkid({ accent }: { accent: string }) {
-  return (
-    <group position={[16, 0, 8]}>
-      {/* Concrete plinth */}
-      <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
-        <boxGeometry args={[8, 1.2, 6]} />
-        <meshStandardMaterial color="#334155" roughness={0.8} />
-      </mesh>
-      {/* Shell-and-tube heat exchanger drum */}
-      <mesh position={[0, 3.0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[1.6, 1.6, 6.4, 20]} />
-        <meshStandardMaterial color="#cbd5e1" metalness={0.75} roughness={0.25} />
-      </mesh>
-      {/* Thermal manifold collar */}
-      <mesh position={[2.2, 3.0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[1.85, 1.85, 0.7, 20]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.45} />
-      </mesh>
-    </group>
-  );
-}
 
 function CementPlantGeometry() {
   return (
@@ -146,7 +127,13 @@ function FoodProcessingGeometry() {
   );
 }
 
-export function FactoryFacility({ node, isSelected, onSelect }: FactoryFacilityProps) {
+export function FactoryFacility({
+  node,
+  isSelected,
+  isHeatExchangerSelected = false,
+  onSelect,
+  onSelectHeatExchanger,
+}: FactoryFacilityProps) {
   const accent = FACTORY_ACCENT[node.factory_type];
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
@@ -183,8 +170,17 @@ export function FactoryFacility({ node, isSelected, onSelect }: FactoryFacilityP
       {node.factory_type === "textile" && <TextileMillGeometry />}
       {node.factory_type === "food_processing" && <FoodProcessingGeometry />}
 
-      {/* Attached Heat Exchanger Manifold */}
-      <HeatExchangerSkid accent={accent} />
+      {/* Independently selectable Heat Exchanger Manifold */}
+      <HeatExchangerUnit
+        position={[16, 0, 8]}
+        accentColor={accent}
+        isSelected={isHeatExchangerSelected}
+        onSelect={
+          onSelectHeatExchanger
+            ? () => onSelectHeatExchanger(node.factory_id, node.name)
+            : undefined
+        }
+      />
 
       {/* Live simulation telemetry label */}
       <Html position={[0, 25, 0]} center distanceFactor={210} style={{ pointerEvents: "none" }}>

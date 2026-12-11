@@ -611,5 +611,285 @@ class TestPhase2ModularCalculations(unittest.TestCase):
         self.assertAlmostEqual(breakdown.total_ambient_heat_rejection_kwh, 1690.0)
 
 
+class TestPhase3SimulationEdgeCases(unittest.TestCase):
+    def test_zero_heat_production_with_empty_storage(self) -> None:
+        base = _load_sample_input()
+        empty_storage = StorageConfigurationData(
+            id=base.storage_config.id,
+            name=base.storage_config.name,
+            medium=base.storage_config.medium,
+            capacity_kwh=base.storage_config.capacity_kwh,
+            initial_energy_kwh=base.storage_config.capacity_kwh * (base.storage_config.min_soc_pct / 100.0),
+            min_soc_pct=base.storage_config.min_soc_pct,
+            max_soc_pct=base.storage_config.max_soc_pct,
+            max_charge_power_kw=base.storage_config.max_charge_power_kw,
+            max_discharge_power_kw=base.storage_config.max_discharge_power_kw,
+            charge_efficiency_pct=base.storage_config.charge_efficiency_pct,
+            discharge_efficiency_pct=base.storage_config.discharge_efficiency_pct,
+            hourly_loss_pct=base.storage_config.hourly_loss_pct,
+            operating_temp_c=base.storage_config.operating_temp_c,
+            coordinates=base.storage_config.coordinates,
+        )
+        zero_req = SimulationEngineInput(
+            simulation_id=uuid4(),
+            scenario_name="Zero Heat Production",
+            factories=base.factories,
+            heat_sources=[],
+            heat_demands=base.heat_demands,
+            storage_config=empty_storage,
+            orc_config=base.orc_config,
+            settings=base.settings,
+            include_visualization=True,
+        )
+        res = run_simulation(zero_req)
+        eb = res.energy_balance
+        self.assertTrue(eb.is_balanced)
+        self.assertEqual(eb.total_waste_heat_kwh, 0.0)
+        self.assertEqual(eb.total_recoverable_heat_kwh, 0.0)
+        self.assertEqual(eb.electricity_generated_kwh, 0.0)
+        self.assertEqual(eb.storage_discharged_kwh, 0.0)
+        self.assertEqual(res.orc_state.operating_status, "standby")
+
+    def test_insufficient_heat_satisfies_partial_demand_without_deficit_violations(self) -> None:
+        base = _load_sample_input()
+        # Keep only one small 500 kW source against > 5000 kW total demand
+        small_src = HeatSourceData(
+            id=uuid4(),
+            factory_id=base.factories[0].id,
+            name="Small Source",
+            source_type="kiln_exhaust",
+            thermal_power_kw=800.0,
+            recoverable_power_kw=500.0,
+            temperature_c=350.0,
+            min_recoverable_temp_c=120.0,
+            availability_factor=1.0,
+            is_active=True,
+        )
+        empty_storage = StorageConfigurationData(
+            id=base.storage_config.id,
+            name=base.storage_config.name,
+            medium=base.storage_config.medium,
+            capacity_kwh=10000.0,
+            initial_energy_kwh=1000.0,
+            min_soc_pct=10.0,
+            max_soc_pct=95.0,
+            max_charge_power_kw=2000.0,
+            max_discharge_power_kw=2000.0,
+            charge_efficiency_pct=90.0,
+            discharge_efficiency_pct=90.0,
+            hourly_loss_pct=0.5,
+            operating_temp_c=280.0,
+            coordinates=base.storage_config.coordinates,
+        )
+        res = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Insufficient Heat",
+                factories=base.factories,
+                heat_sources=[small_src],
+                heat_demands=base.heat_demands,
+                storage_config=empty_storage,
+                orc_config=base.orc_config,
+                settings=base.settings,
+            )
+        )
+        self.assertTrue(res.energy_balance.is_balanced)
+        self.assertLessEqual(
+            res.energy_balance.transferred_heat_sent_kwh,
+            res.energy_balance.total_recoverable_heat_kwh + 1e-6,
+        )
+        self.assertGreater(res.energy_balance.transfer_losses_kwh, 0.0)
+
+    def test_excess_heat_and_storage_full_route_surplus_to_orc_and_rejected(self) -> None:
+        base = _load_sample_input()
+        full_storage = StorageConfigurationData(
+            id=base.storage_config.id,
+            name=base.storage_config.name,
+            medium=base.storage_config.medium,
+            capacity_kwh=10000.0,
+            initial_energy_kwh=9500.0,  # Already at 95% max_soc_pct
+            min_soc_pct=10.0,
+            max_soc_pct=95.0,
+            max_charge_power_kw=2000.0,
+            max_discharge_power_kw=2000.0,
+            charge_efficiency_pct=95.0,
+            discharge_efficiency_pct=95.0,
+            hourly_loss_pct=0.0,  # Zero standby decay => strictly 0 headroom
+            operating_temp_c=280.0,
+            coordinates=base.storage_config.coordinates,
+        )
+        huge_source = HeatSourceData(
+            id=uuid4(),
+            factory_id=base.factories[0].id,
+            name="Massive Kiln",
+            source_type="kiln_exhaust",
+            thermal_power_kw=20000.0,
+            recoverable_power_kw=15000.0,
+            temperature_c=400.0,
+            min_recoverable_temp_c=120.0,
+            availability_factor=1.0,
+            is_active=True,
+        )
+        res = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Storage Full & Excess Heat",
+                factories=base.factories,
+                heat_sources=[huge_source],
+                heat_demands=[],
+                storage_config=full_storage,
+                orc_config=base.orc_config,
+                settings=SimulationSettingsData(
+                    duration_hours=4.0,
+                    timestep_hours=1.0,
+                    ambient_temp_c=25.0,
+                    internal_reuse_priority_pct=100.0,
+                    pipe_loss_per_100m_pct=1.5,
+                    min_temp_approach_c=15.0,
+                    electricity_price_usd_per_kwh=0.12,
+                    fuel_price_usd_per_kwh_thermal=0.05,
+                    co2_emission_factor_kg_per_kwh_thermal=0.22,
+                    co2_emission_factor_kg_per_kwh_electric=0.45,
+                    optimization_mode="rule_based",
+                ),
+            )
+        )
+        self.assertTrue(res.energy_balance.is_balanced)
+        self.assertAlmostEqual(res.energy_balance.storage_charged_kwh, 0.0, places=5)
+        self.assertLessEqual(res.storage_state.fill_pct, 95.0 + 1e-6)
+        self.assertGreater(res.energy_balance.orc_thermal_input_kwh, 0.0)
+        self.assertGreater(res.energy_balance.rejected_heat_kwh, 0.0)
+
+    def test_storage_empty_cannot_discharge_below_min_soc(self) -> None:
+        base = _load_sample_input()
+        empty_storage = StorageConfigurationData(
+            id=base.storage_config.id,
+            name=base.storage_config.name,
+            medium=base.storage_config.medium,
+            capacity_kwh=10000.0,
+            initial_energy_kwh=1000.0,  # At 10% min_soc_pct
+            min_soc_pct=10.0,
+            max_soc_pct=95.0,
+            max_charge_power_kw=2000.0,
+            max_discharge_power_kw=2000.0,
+            charge_efficiency_pct=95.0,
+            discharge_efficiency_pct=95.0,
+            hourly_loss_pct=1.0,
+            operating_temp_c=280.0,
+            coordinates=base.storage_config.coordinates,
+        )
+        res = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Storage Empty",
+                factories=base.factories,
+                heat_sources=[],
+                heat_demands=base.heat_demands,
+                storage_config=empty_storage,
+                orc_config=base.orc_config,
+                settings=base.settings,
+            )
+        )
+        self.assertTrue(res.energy_balance.is_balanced)
+        self.assertAlmostEqual(res.energy_balance.storage_discharged_kwh, 0.0, places=5)
+        self.assertGreaterEqual(res.storage_state.fill_pct, 10.0 - 1e-6)
+
+    def test_incompatible_temperatures_prevent_transfer(self) -> None:
+        base = _load_sample_input()
+        # Low-temp source (95 C) vs high-temp demand (210 C)
+        low_temp_src = HeatSourceData(
+            id=uuid4(),
+            factory_id=base.factories[0].id,
+            name="Low Temp Water",
+            source_type="compressor_heat",
+            thermal_power_kw=2000.0,
+            recoverable_power_kw=1500.0,
+            temperature_c=95.0,
+            min_recoverable_temp_c=40.0,
+            availability_factor=1.0,
+            is_active=True,
+        )
+        high_temp_dem = HeatDemandData(
+            id=uuid4(),
+            factory_id=base.factories[2].id,
+            name="High Temp Oven",
+            process_type="drying",
+            required_power_kw=1000.0,
+            required_temperature_c=210.0,
+        )
+        res = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Incompatible Temp",
+                factories=base.factories,
+                heat_sources=[low_temp_src],
+                heat_demands=[high_temp_dem],
+                storage_config=base.storage_config,
+                orc_config=base.orc_config,
+                settings=base.settings,
+            )
+        )
+        self.assertTrue(res.energy_balance.is_balanced)
+        self.assertEqual(res.energy_balance.transferred_heat_sent_kwh, 0.0)
+        self.assertEqual(res.energy_balance.electricity_generated_kwh, 0.0)
+        self.assertGreater(res.energy_balance.rejected_heat_kwh, 0.0)
+
+    def test_competing_ai_allocations_do_not_double_allocate_source(self) -> None:
+        base = _load_sample_input()
+        src = base.heat_sources[0]
+        dem1 = base.heat_demands[1]
+        dem2 = base.heat_demands[2]
+        competing = [
+            HeatAllocationData(
+                id=uuid4(),
+                source_id=src.id,
+                source_factory_id=src.factory_id,
+                target_type="factory_transfer",
+                target_id=dem1.id,
+                target_factory_id=dem1.factory_id,
+                allocated_power_kw=2500.0,
+                allocated_energy_kwh=2500.0 * 24.0,
+                source_temp_c=src.temperature_c,
+                delivered_temp_c=src.temperature_c - 5.0,
+                transfer_loss_kw=0.0,
+                distance_m=160.0,
+                priority_score=0.9,
+            ),
+            HeatAllocationData(
+                id=uuid4(),
+                source_id=src.id,
+                source_factory_id=src.factory_id,
+                target_type="factory_transfer",
+                target_id=dem2.id,
+                target_factory_id=dem2.factory_id,
+                allocated_power_kw=2500.0,
+                allocated_energy_kwh=2500.0 * 24.0,
+                source_temp_c=src.temperature_c,
+                delivered_temp_c=src.temperature_c - 5.0,
+                transfer_loss_kw=0.0,
+                distance_m=160.0,
+                priority_score=0.8,
+            ),
+        ]
+        res = run_simulation(
+            SimulationEngineInput(
+                simulation_id=uuid4(),
+                scenario_name="Competing AI Allocations",
+                factories=base.factories,
+                heat_sources=[src],
+                heat_demands=[dem1, dem2],
+                storage_config=base.storage_config,
+                orc_config=base.orc_config,
+                settings=base.settings,
+                ai_allocations=competing,
+            )
+        )
+        self.assertTrue(res.energy_balance.is_balanced)
+        self.assertLessEqual(
+            res.energy_balance.transferred_heat_sent_kwh,
+            res.energy_balance.total_recoverable_heat_kwh + 1e-5,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

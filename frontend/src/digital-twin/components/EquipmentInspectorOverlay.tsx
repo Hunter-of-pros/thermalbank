@@ -18,7 +18,7 @@ export function EquipmentInspectorOverlay({
   onClose,
 }: EquipmentInspectorOverlayProps) {
   const selectedFactory =
-    inspected?.kind === "factory" && visualization
+    (inspected?.kind === "factory" || inspected?.kind === "heat_exchanger") && visualization
       ? visualization.factories.find((f) => f.factory_id === inspected.factoryId) ?? null
       : null;
 
@@ -91,9 +91,11 @@ export function EquipmentInspectorOverlay({
               <strong>
                 {inspected.kind === "factory" && selectedFactory
                   ? selectedFactory.name
-                  : inspected.kind === "storage"
-                    ? "Thermal Storage Bank"
-                    : "ORC Power Unit"}
+                  : inspected.kind === "heat_exchanger"
+                    ? `${inspected.label} — Heat Exchanger`
+                    : inspected.kind === "storage"
+                      ? "Thermal Storage Bank"
+                      : "ORC Power Unit"}
               </strong>
               <button
                 type="button"
@@ -111,7 +113,7 @@ export function EquipmentInspectorOverlay({
               </button>
             </div>
 
-            {inspected.kind === "factory" && selectedFactory && (
+            {(inspected.kind === "factory" || inspected.kind === "heat_exchanger") && selectedFactory && (
               <div style={{ marginTop: "8px", lineHeight: 1.55, color: "#cbd5e1" }}>
                 <div>Type: {selectedFactory.factory_type}</div>
                 <div>Status: {selectedFactory.status}</div>
