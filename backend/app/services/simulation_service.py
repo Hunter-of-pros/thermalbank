@@ -58,12 +58,17 @@ def _get_orc_or_404(db: Session) -> ORCConfigModel:
 def run_simulation_service(db: Session, payload: SimulationRequest) -> SimulationResult:
     """Load active entities from DB, delegate to thermalbank_engine.simulation.run_simulation, and persist result."""
     try:
+        from uuid import uuid4
+
         from thermalbank_engine.contracts import (
+            CoordinatesData,
             FactoryData,
             HeatDemandData,
             HeatSourceData,
             ORCConfigurationData,
+            OperatingScheduleData,
             SimulationEngineInput,
+            SimulationSettingsData,
             StorageConfigurationData,
         )
         from thermalbank_engine.simulation import run_simulation
@@ -79,23 +84,26 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
     storage = _get_storage_or_404(db)
     orc = _get_orc_or_404(db)
 
+    sim_id = uuid4()
     engine_input = SimulationEngineInput(
+        simulation_id=sim_id,
+        scenario_name=payload.scenario_name,
         factories=[
             FactoryData(
-                id=str(f.id),
+                id=f.id,
                 name=f.name,
                 factory_type=f.factory_type,
                 role=f.role,
-                coordinates=f.coordinates,
-                operating_schedule=f.operating_schedule,
+                coordinates=CoordinatesData(**f.coordinates),
+                operating_schedule=OperatingScheduleData(**f.operating_schedule),
                 is_active=f.is_active,
             )
             for f in factories
         ],
         heat_sources=[
             HeatSourceData(
-                id=str(s.id),
-                factory_id=str(s.factory_id),
+                id=s.id,
+                factory_id=s.factory_id,
                 name=s.name,
                 source_type=s.source_type,
                 thermal_power_kw=s.thermal_power_kw,
@@ -109,8 +117,8 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
         ],
         heat_demands=[
             HeatDemandData(
-                id=str(d.id),
-                factory_id=str(d.factory_id),
+                id=d.id,
+                factory_id=d.factory_id,
                 name=d.name,
                 process_type=d.process_type,
                 required_power_kw=d.required_power_kw,
@@ -122,8 +130,8 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
             )
             for d in demands
         ],
-        storage=StorageConfigurationData(
-            id=str(storage.id),
+        storage_config=StorageConfigurationData(
+            id=storage.id,
             name=storage.name,
             medium=storage.medium,
             capacity_kwh=storage.capacity_kwh,
@@ -136,10 +144,10 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
             discharge_efficiency_pct=storage.discharge_efficiency_pct,
             hourly_loss_pct=storage.hourly_loss_pct,
             operating_temp_c=storage.operating_temp_c,
-            coordinates=storage.coordinates,
+            coordinates=CoordinatesData(**storage.coordinates),
         ),
-        orc=ORCConfigurationData(
-            id=str(orc.id),
+        orc_config=ORCConfigurationData(
+            id=orc.id,
             name=orc.name,
             working_fluid=orc.working_fluid,
             min_input_temp_c=orc.min_input_temp_c,
@@ -148,18 +156,12 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
             max_thermal_input_kw=orc.max_thermal_input_kw,
             electrical_efficiency_pct=orc.electrical_efficiency_pct,
             parasitic_load_pct=orc.parasitic_load_pct,
-            cooling_temp_c=orc.cooling_temp_c,
-            coordinates=orc.coordinates,
-            is_active=orc.is_enabled,
+            coordinates=CoordinatesData(**orc.coordinates),
+            is_enabled=orc.is_enabled,
         ),
-        duration_hours=payload.duration_hours,
-        time_step_hours=payload.time_step_hours,
-        ambient_temp_c=payload.ambient_temp_c,
-        optimization_mode=payload.optimization_mode,
-        enable_storage=payload.enable_storage,
-        enable_orc=payload.enable_orc,
-        ai_allocations=[a.model_dump(mode="json") for a in payload.ai_allocations] if payload.ai_allocations else None,
-        name=payload.name,
+        settings=SimulationSettingsData(**payload.settings.model_dump()),
+        ai_allocations=None,
+        include_visualization=payload.include_visualization,
     )
 
     try:
@@ -172,12 +174,12 @@ def run_simulation_service(db: Session, payload: SimulationRequest) -> Simulatio
 
     result = SimulationResult.model_validate(engine_result, from_attributes=True)
     run_record = SimulationRunModel(
-        id=result.id,
-        name=result.name,
+        id=result.simulation_id,
+        name=result.scenario_name,
         status=result.status,
-        optimization_mode=result.optimization_mode,
-        duration_hours=result.duration_hours,
-        time_step_hours=result.time_step_hours,
+        optimization_mode=result.settings.optimization_mode,
+        duration_hours=result.settings.duration_hours,
+        time_step_hours=result.settings.timestep_hours,
         result_payload=result.model_dump(mode="json"),
     )
     db.add(run_record)

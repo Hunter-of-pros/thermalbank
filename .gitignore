@@ -24,3 +24,8 @@ frontend/.vite/
 .vscode/
 .idea/
 *.log
+
+# Local SQLite databases
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
