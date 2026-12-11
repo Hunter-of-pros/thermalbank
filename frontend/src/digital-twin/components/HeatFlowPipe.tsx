@@ -28,6 +28,7 @@ const RETURN_PARTICLE_COUNT = 3;
 export function HeatFlowPipe({ flow, isSelected = false, onSelect }: HeatFlowPipeProps) {
   const particleRefs = useRef<Array<THREE.Mesh | null>>([]);
   const returnParticleRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const scratchPoint = useMemo(() => new THREE.Vector3(), []);
 
   const active = isFlowActive(flow);
   const pipeColor = flowTypeColor(flow.flow_type, flow.temperature_c, flow.flow_status);
@@ -89,7 +90,8 @@ export function HeatFlowPipe({ flow, isSelected = false, onSelect }: HeatFlowPip
       const mesh = particleRefs.current[i];
       if (!mesh) continue;
       const t = (elapsed * speed + i / PARTICLE_COUNT) % 1;
-      mesh.position.copy(curve.getPointAt(t));
+      curve.getPointAt(t, scratchPoint);
+      mesh.position.copy(scratchPoint);
     }
     if (returnCurve) {
       const returnSpeed = speed * 0.7;
@@ -97,7 +99,8 @@ export function HeatFlowPipe({ flow, isSelected = false, onSelect }: HeatFlowPip
         const mesh = returnParticleRefs.current[i];
         if (!mesh) continue;
         const t = (elapsed * returnSpeed + i / RETURN_PARTICLE_COUNT) % 1;
-        mesh.position.copy(returnCurve.getPointAt(t));
+        returnCurve.getPointAt(t, scratchPoint);
+        mesh.position.copy(scratchPoint);
       }
     }
   });

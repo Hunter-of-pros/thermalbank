@@ -73,6 +73,8 @@ export function IndustrialParkScene({
   useEffect(() => {
     if (selectedFactoryId) {
       setInspected({ kind: "factory", factoryId: selectedFactoryId });
+    } else if (selectedFactoryId === null) {
+      setInspected((prev) => (prev?.kind === "factory" ? null : prev));
     }
   }, [selectedFactoryId]);
 
@@ -101,6 +103,7 @@ export function IndustrialParkScene({
     <div style={{ position: "relative", width: "100%", height: "100%", minHeight: "480px" }}>
       <Canvas
         shadows
+        dpr={[1, 2]}
         camera={{ position: [0, 145, 240], fov: 45, near: 1, far: 2500 }}
         onPointerMissed={() => setInspected(null)}
       >
