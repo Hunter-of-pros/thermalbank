@@ -1,0 +1,2445 @@
+openapi: 3.1.0
+info:
+  title: ThermalBank API
+  version: 1.0.0
+  description: |
+    Central API Contract for ThermalBank — an AI-powered industrial waste heat
+    intelligence, simulation, and optimization platform.
+    All energy calculations obey strict energy conservation.
+  contact:
+    name: ThermalBank Architecture Lead
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Development Server
+
+tags:
+  - name: Factories
+    description: Industrial facility CRUD operations
+  - name: Heat Sources
+    description: Waste heat source streams attached to factories
+  - name: Heat Demands
+    description: Process heat demands attached to factories
+  - name: Simulation
+    description: Thermodynamic and energy-balance simulation execution
+  - name: Thermal Storage
+    description: Central thermal energy storage configuration and simulation
+  - name: ORC
+    description: Organic Rankine Cycle (ORC) electricity generation unit
+  - name: AI & Recommendations
+    description: AI heat matching, allocation optimization, forecasting, and recommendations
+  - name: System
+    description: Service health and readiness checks
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: System health check
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: healthy
+                version: "1.0.0"
+                database: connected
+                simulation_engine: ready
+                ai_engine: ready
+                timestamp: "2026-12-11T13:00:00Z"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /factories:
+    get:
+      tags: [Factories]
+      summary: List all factories
+      operationId: listFactories
+      parameters:
+        - name: factory_type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/FactoryType"
+        - name: is_active
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of registered factories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Factory"
+              example:
+                - id: "11111111-1111-4111-8111-111111111101"
+                  name: "Atlas Cement Works (Simulated)"
+                  factory_type: cement
+                  role: producer
+                  description: "Simulated rotary kiln cement facility"
+                  coordinates:
+                    x_m: -120.0
+                    y_m: 0.0
+                    z_m: -60.0
+                    latitude: 23.0225
+                    longitude: 72.5714
+                  operating_schedule:
+                    start_hour: 0
+                    end_hour: 24
+                    days_per_week: 7
+                    capacity_factor: 0.92
+                  is_active: true
+                  created_at: "2026-12-11T08:00:00Z"
+                  updated_at: "2026-12-11T08:00:00Z"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags: [Factories]
+      summary: Create a new factory
+      operationId: createFactory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FactoryCreate"
+            example:
+              name: "Atlas Cement Works (Simulated)"
+              factory_type: cement
+              role: producer
+              description: "Simulated rotary kiln cement facility"
+              coordinates:
+                x_m: -120.0
+                y_m: 0.0
+                z_m: -60.0
+                latitude: 23.0225
+                longitude: 72.5714
+              operating_schedule:
+                start_hour: 0
+                end_hour: 24
+                days_per_week: 7
+                capacity_factor: 0.92
+              is_active: true
+      responses:
+        "201":
+          description: Factory created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Factory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /factories/{factory_id}:
+    parameters:
+      - $ref: "#/components/parameters/FactoryId"
+    get:
+      tags: [Factories]
+      summary: Get factory by ID
+      operationId: getFactory
+      responses:
+        "200":
+          description: Factory details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Factory"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    put:
+      tags: [Factories]
+      summary: Update factory by ID
+      operationId: updateFactory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FactoryUpdate"
+            example:
+              name: "Atlas Cement Works - Kiln Line 2 (Simulated)"
+              is_active: true
+      responses:
+        "200":
+          description: Updated factory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Factory"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Factories]
+      summary: Delete factory by ID
+      operationId: deleteFactory
+      responses:
+        "204":
+          description: Factory deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /factories/{factory_id}/heat-sources:
+    parameters:
+      - $ref: "#/components/parameters/FactoryId"
+    get:
+      tags: [Heat Sources]
+      summary: List heat sources for a factory
+      operationId: listFactoryHeatSources
+      responses:
+        "200":
+          description: List of heat sources belonging to the factory
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HeatSource"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Heat Sources]
+      summary: Create a heat source for a factory
+      operationId: createHeatSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeatSourceCreate"
+            example:
+              name: "Rotary Kiln Preheater Exhaust (Simulated)"
+              source_type: kiln_exhaust
+              thermal_power_kw: 4500.0
+              recoverable_power_kw: 3150.0
+              temperature_c: 340.0
+              min_recoverable_temp_c: 130.0
+              availability_factor: 0.95
+              is_active: true
+      responses:
+        "201":
+          description: Heat source created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatSource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /heat-sources/{source_id}:
+    parameters:
+      - $ref: "#/components/parameters/SourceId"
+    put:
+      tags: [Heat Sources]
+      summary: Update a heat source
+      operationId: updateHeatSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeatSourceUpdate"
+            example:
+              recoverable_power_kw: 3300.0
+              temperature_c: 350.0
+      responses:
+        "200":
+          description: Updated heat source
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatSource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Heat Sources]
+      summary: Delete a heat source
+      operationId: deleteHeatSource
+      responses:
+        "204":
+          description: Heat source deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /factories/{factory_id}/heat-demands:
+    parameters:
+      - $ref: "#/components/parameters/FactoryId"
+    get:
+      tags: [Heat Demands]
+      summary: List heat demands for a factory
+      operationId: listFactoryHeatDemands
+      responses:
+        "200":
+          description: List of heat demands belonging to the factory
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HeatDemand"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Heat Demands]
+      summary: Create a heat demand for a factory
+      operationId: createHeatDemand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeatDemandCreate"
+            example:
+              name: "Jet Dyeing Vat Heating (Simulated)"
+              process_type: dyeing
+              required_power_kw: 1400.0
+              required_temperature_c: 130.0
+              max_temperature_c: 165.0
+              priority: 1
+              flexible: true
+              is_active: true
+      responses:
+        "201":
+          description: Heat demand created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatDemand"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /heat-demands/{demand_id}:
+    parameters:
+      - $ref: "#/components/parameters/DemandId"
+    put:
+      tags: [Heat Demands]
+      summary: Update a heat demand
+      operationId: updateHeatDemand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeatDemandUpdate"
+            example:
+              required_power_kw: 1500.0
+              priority: 2
+      responses:
+        "200":
+          description: Updated heat demand
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatDemand"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Heat Demands]
+      summary: Delete a heat demand
+      operationId: deleteHeatDemand
+      responses:
+        "204":
+          description: Heat demand deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /simulation/run:
+    post:
+      tags: [Simulation]
+      summary: Run an industrial waste-heat simulation
+      operationId: runSimulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulationRequest"
+            example:
+              scenario_name: "Baseline 24h Industrial Park Run"
+              factory_ids: null
+              settings:
+                duration_hours: 24.0
+                timestep_hours: 1.0
+                ambient_temp_c: 28.0
+                internal_reuse_priority_pct: 100.0
+                pipe_loss_per_100m_pct: 1.5
+                min_temp_approach_c: 15.0
+                electricity_price_usd_per_kwh: 0.12
+                fuel_price_usd_per_kwh_thermal: 0.05
+                co2_emission_factor_kg_per_kwh_thermal: 0.22
+                co2_emission_factor_kg_per_kwh_electric: 0.45
+                optimization_mode: rule_based
+              include_visualization: true
+      responses:
+        "200":
+          description: Completed simulation result with conserved energy balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /simulation/{simulation_id}:
+    parameters:
+      - $ref: "#/components/parameters/SimulationId"
+    get:
+      tags: [Simulation]
+      summary: Retrieve a stored simulation result
+      operationId: getSimulation
+      responses:
+        "200":
+          description: Simulation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationResult"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /simulation/compare:
+    post:
+      tags: [Simulation]
+      summary: Compare two or more completed simulations
+      operationId: compareSimulations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulationCompareRequest"
+            example:
+              baseline_simulation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+              candidate_simulation_ids:
+                - "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
+      responses:
+        "200":
+          description: Side-by-side energy, cost, and CO2 comparison
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationCompareResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /storage:
+    get:
+      tags: [Thermal Storage]
+      summary: Get current thermal storage configuration and status
+      operationId: getStorage
+      responses:
+        "200":
+          description: Active storage configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageConfiguration"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /storage/config:
+    put:
+      tags: [Thermal Storage]
+      summary: Update thermal storage configuration
+      operationId: updateStorageConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorageConfigurationUpdate"
+            example:
+              capacity_kwh: 25000.0
+              max_charge_power_kw: 4000.0
+              max_discharge_power_kw: 3500.0
+              charge_efficiency_pct: 94.0
+              discharge_efficiency_pct: 94.0
+      responses:
+        "200":
+          description: Updated storage configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageConfiguration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /storage/simulate:
+    post:
+      tags: [Thermal Storage]
+      summary: Run standalone thermal storage charge/discharge simulation
+      operationId: simulateStorage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorageSimulateRequest"
+            example:
+              timestep_hours: 1.0
+              charge_power_profile_kw: [2000.0, 2500.0, 1000.0, 0.0]
+              discharge_power_profile_kw: [0.0, 0.0, 500.0, 1800.0]
+              storage_override: null
+      responses:
+        "200":
+          description: Storage state trajectory and energy balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageSimulateResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /orc/config:
+    get:
+      tags: [ORC]
+      summary: Get current ORC unit configuration
+      operationId: getORCConfig
+      responses:
+        "200":
+          description: Active ORC configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ORCConfiguration"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [ORC]
+      summary: Update ORC unit configuration
+      operationId: updateORCConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ORCConfigurationUpdate"
+            example:
+              electrical_efficiency_pct: 18.5
+              min_thermal_input_kw: 500.0
+              max_thermal_input_kw: 5000.0
+              is_enabled: true
+      responses:
+        "200":
+          description: Updated ORC configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ORCConfiguration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /orc/simulate:
+    post:
+      tags: [ORC]
+      summary: Run standalone ORC electricity generation simulation
+      operationId: simulateORC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ORCSimulateRequest"
+            example:
+              thermal_input_kw: 2500.0
+              source_temp_c: 260.0
+              duration_hours: 8.0
+              ambient_temp_c: 28.0
+              orc_override: null
+      responses:
+        "200":
+          description: ORC electricity generation output and rejected heat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ORCSimulateResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /ai/match-heat:
+    post:
+      tags: [AI & Recommendations]
+      summary: Score and match heat sources to compatible demands
+      operationId: matchHeat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIMatchRequest"
+            example:
+              factory_ids: null
+              min_temp_approach_c: 15.0
+              max_distance_m: 1500.0
+              pipe_loss_per_100m_pct: 1.5
+      responses:
+        "200":
+          description: Ranked heat source-to-demand matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIMatchResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /ai/optimize-allocation:
+    post:
+      tags: [AI & Recommendations]
+      summary: Optimize waste heat allocation across factories, storage, and ORC
+      operationId: optimizeAllocation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIOptimizeRequest"
+            example:
+              simulation_settings:
+                duration_hours: 24.0
+                timestep_hours: 1.0
+                ambient_temp_c: 28.0
+                internal_reuse_priority_pct: 100.0
+                pipe_loss_per_100m_pct: 1.5
+                min_temp_approach_c: 15.0
+                electricity_price_usd_per_kwh: 0.12
+                fuel_price_usd_per_kwh_thermal: 0.05
+                co2_emission_factor_kg_per_kwh_thermal: 0.22
+                co2_emission_factor_kg_per_kwh_electric: 0.45
+                optimization_mode: cost_minimization
+              factory_ids: null
+              objective: maximize_savings
+      responses:
+        "200":
+          description: Constrained optimal heat allocation plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIOptimizeResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /ai/forecast:
+    post:
+      tags: [AI & Recommendations]
+      summary: Forecast factory heat demand over a future time horizon
+      operationId: forecastHeatDemand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIForecastRequest"
+            example:
+              factory_id: "11111111-1111-4111-8111-111111111103"
+              demand_id: null
+              horizon_hours: 24
+      responses:
+        "200":
+          description: Demand forecast time series
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForecastResult"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /recommendations:
+    get:
+      tags: [AI & Recommendations]
+      summary: List intelligent recommendations for the industrial ecosystem
+      operationId: listRecommendations
+      parameters:
+        - name: simulation_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/RecommendationCategory"
+      responses:
+        "200":
+          description: Ranked recommendations list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recommendation"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+components:
+  parameters:
+    FactoryId:
+      name: factory_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SourceId:
+      name: source_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DemandId:
+      name: demand_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SimulationId:
+      name: simulation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Business logic or conservation constraint violation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Requested resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ValidationError:
+      description: Request payload failed schema validation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    FactoryType:
+      type: string
+      enum: [cement, steel, textile, food_processing]
+
+    FactoryRole:
+      type: string
+      enum: [producer, consumer, prosumer]
+
+    HeatSourceType:
+      type: string
+      enum:
+        - kiln_exhaust
+        - furnace_offgas
+        - slag_cooling
+        - dryer_exhaust
+        - boiler_flue
+        - compressor_heat
+        - other
+
+    HeatProcessType:
+      type: string
+      enum:
+        - dyeing
+        - drying
+        - steam_generation
+        - pasteurization
+        - sterilization
+        - preheating
+        - space_heating
+        - other
+
+    StorageMedium:
+      type: string
+      enum:
+        - molten_salt
+        - therminol_oil
+        - pressurized_water
+        - ceramic_brick
+        - phase_change_material
+
+    ORCWorkingFluid:
+      type: string
+      enum: [r245fa, r1233zd, pentane, toluene, cyclopentane]
+
+    OptimizationMode:
+      type: string
+      enum:
+        - rule_based
+        - cost_minimization
+        - co2_minimization
+        - exergy_maximization
+
+    AllocationTargetType:
+      type: string
+      enum:
+        - internal_reuse
+        - factory_transfer
+        - thermal_storage
+        - orc_unit
+        - rejected
+
+    TransferStatus:
+      type: string
+      enum: [active, degraded, idle]
+
+    VisualizationFlowType:
+      type: string
+      enum:
+        - internal_reuse
+        - inter_factory_transfer
+        - to_storage
+        - from_storage
+        - to_orc
+        - rejected
+
+    VisualizationFlowStatus:
+      type: string
+      enum: [active, congested, idle, loss_warning]
+
+    ORCOperatingStatus:
+      type: string
+      enum: [offline, standby, generating, overloaded]
+
+    RecommendationCategory:
+      type: string
+      enum:
+        - heat_matching
+        - storage_dispatch
+        - orc_operation
+        - maintenance
+        - efficiency_upgrade
+
+    RecommendationSeverity:
+      type: string
+      enum: [info, opportunity, warning, critical]
+
+    Coordinates:
+      type: object
+      required: [x_m, y_m, z_m]
+      properties:
+        x_m:
+          type: number
+          description: X position in 3D site coordinates (meters)
+        y_m:
+          type: number
+          description: Y elevation in 3D site coordinates (meters)
+        z_m:
+          type: number
+          description: Z position in 3D site coordinates (meters)
+        latitude:
+          type: [number, "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: [number, "null"]
+          minimum: -180
+          maximum: 180
+
+    OperatingSchedule:
+      type: object
+      required: [start_hour, end_hour, days_per_week, capacity_factor]
+      properties:
+        start_hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        end_hour:
+          type: integer
+          minimum: 1
+          maximum: 24
+        days_per_week:
+          type: integer
+          minimum: 1
+          maximum: 7
+        capacity_factor:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+
+    Factory:
+      type: object
+      required:
+        - id
+        - name
+        - factory_type
+        - role
+        - coordinates
+        - operating_schedule
+        - is_active
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        factory_type:
+          $ref: "#/components/schemas/FactoryType"
+        role:
+          $ref: "#/components/schemas/FactoryRole"
+        description:
+          type: [string, "null"]
+          maxLength: 500
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        operating_schedule:
+          $ref: "#/components/schemas/OperatingSchedule"
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    FactoryCreate:
+      type: object
+      required: [name, factory_type, role, coordinates, operating_schedule]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        factory_type:
+          $ref: "#/components/schemas/FactoryType"
+        role:
+          $ref: "#/components/schemas/FactoryRole"
+        description:
+          type: [string, "null"]
+          maxLength: 500
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        operating_schedule:
+          $ref: "#/components/schemas/OperatingSchedule"
+        is_active:
+          type: boolean
+          default: true
+
+    FactoryUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        factory_type:
+          $ref: "#/components/schemas/FactoryType"
+        role:
+          $ref: "#/components/schemas/FactoryRole"
+        description:
+          type: [string, "null"]
+          maxLength: 500
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        operating_schedule:
+          $ref: "#/components/schemas/OperatingSchedule"
+        is_active:
+          type: boolean
+
+    HeatSource:
+      type: object
+      required:
+        - id
+        - factory_id
+        - name
+        - source_type
+        - thermal_power_kw
+        - recoverable_power_kw
+        - temperature_c
+        - min_recoverable_temp_c
+        - availability_factor
+        - is_active
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        factory_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        source_type:
+          $ref: "#/components/schemas/HeatSourceType"
+        thermal_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        recoverable_power_kw:
+          type: number
+          minimum: 0
+        temperature_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 2000
+        min_recoverable_temp_c:
+          type: number
+          minimum: 0
+          maximum: 1999
+        availability_factor:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    HeatSourceCreate:
+      type: object
+      required:
+        - name
+        - source_type
+        - thermal_power_kw
+        - recoverable_power_kw
+        - temperature_c
+        - min_recoverable_temp_c
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        source_type:
+          $ref: "#/components/schemas/HeatSourceType"
+        thermal_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        recoverable_power_kw:
+          type: number
+          minimum: 0
+        temperature_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 2000
+        min_recoverable_temp_c:
+          type: number
+          minimum: 0
+          maximum: 1999
+        availability_factor:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+          default: 0.95
+        is_active:
+          type: boolean
+          default: true
+
+    HeatSourceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        source_type:
+          $ref: "#/components/schemas/HeatSourceType"
+        thermal_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        recoverable_power_kw:
+          type: number
+          minimum: 0
+        temperature_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 2000
+        min_recoverable_temp_c:
+          type: number
+          minimum: 0
+          maximum: 1999
+        availability_factor:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+        is_active:
+          type: boolean
+
+    HeatDemand:
+      type: object
+      required:
+        - id
+        - factory_id
+        - name
+        - process_type
+        - required_power_kw
+        - required_temperature_c
+        - priority
+        - flexible
+        - is_active
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        factory_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        process_type:
+          $ref: "#/components/schemas/HeatProcessType"
+        required_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        required_temperature_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1500
+        max_temperature_c:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+          maximum: 2000
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 5
+        flexible:
+          type: boolean
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    HeatDemandCreate:
+      type: object
+      required:
+        - name
+        - process_type
+        - required_power_kw
+        - required_temperature_c
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        process_type:
+          $ref: "#/components/schemas/HeatProcessType"
+        required_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        required_temperature_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1500
+        max_temperature_c:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+          maximum: 2000
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 3
+        flexible:
+          type: boolean
+          default: true
+        is_active:
+          type: boolean
+          default: true
+
+    HeatDemandUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        process_type:
+          $ref: "#/components/schemas/HeatProcessType"
+        required_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        required_temperature_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1500
+        max_temperature_c:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+          maximum: 2000
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 5
+        flexible:
+          type: boolean
+        is_active:
+          type: boolean
+
+    StorageConfiguration:
+      type: object
+      required:
+        - id
+        - name
+        - medium
+        - capacity_kwh
+        - initial_energy_kwh
+        - min_soc_pct
+        - max_soc_pct
+        - max_charge_power_kw
+        - max_discharge_power_kw
+        - charge_efficiency_pct
+        - discharge_efficiency_pct
+        - hourly_loss_pct
+        - operating_temp_c
+        - coordinates
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        medium:
+          $ref: "#/components/schemas/StorageMedium"
+        capacity_kwh:
+          type: number
+          exclusiveMinimum: 0
+        initial_energy_kwh:
+          type: number
+          minimum: 0
+        min_soc_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        max_soc_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        max_charge_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        max_discharge_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        charge_efficiency_pct:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        discharge_efficiency_pct:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        hourly_loss_pct:
+          type: number
+          minimum: 0
+          maximum: 20
+        operating_temp_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        updated_at:
+          type: string
+          format: date-time
+
+    StorageConfigurationUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        medium:
+          $ref: "#/components/schemas/StorageMedium"
+        capacity_kwh:
+          type: number
+          exclusiveMinimum: 0
+        initial_energy_kwh:
+          type: number
+          minimum: 0
+        min_soc_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        max_soc_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        max_charge_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        max_discharge_power_kw:
+          type: number
+          exclusiveMinimum: 0
+        charge_efficiency_pct:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        discharge_efficiency_pct:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        hourly_loss_pct:
+          type: number
+          minimum: 0
+          maximum: 20
+        operating_temp_c:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+
+    ORCConfiguration:
+      type: object
+      required:
+        - id
+        - name
+        - working_fluid
+        - min_input_temp_c
+        - nominal_input_temp_c
+        - min_thermal_input_kw
+        - max_thermal_input_kw
+        - electrical_efficiency_pct
+        - parasitic_load_pct
+        - is_enabled
+        - coordinates
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        working_fluid:
+          $ref: "#/components/schemas/ORCWorkingFluid"
+        min_input_temp_c:
+          type: number
+          exclusiveMinimum: 50
+          maximum: 600
+        nominal_input_temp_c:
+          type: number
+          exclusiveMinimum: 60
+          maximum: 800
+        min_thermal_input_kw:
+          type: number
+          exclusiveMinimum: 0
+        max_thermal_input_kw:
+          type: number
+          exclusiveMinimum: 0
+        electrical_efficiency_pct:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 45
+        parasitic_load_pct:
+          type: number
+          minimum: 0
+          maximum: 30
+        is_enabled:
+          type: boolean
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        updated_at:
+          type: string
+          format: date-time
+
+    ORCConfigurationUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        working_fluid:
+          $ref: "#/components/schemas/ORCWorkingFluid"
+        min_input_temp_c:
+          type: number
+          exclusiveMinimum: 50
+          maximum: 600
+        nominal_input_temp_c:
+          type: number
+          exclusiveMinimum: 60
+          maximum: 800
+        min_thermal_input_kw:
+          type: number
+          exclusiveMinimum: 0
+        max_thermal_input_kw:
+          type: number
+          exclusiveMinimum: 0
+        electrical_efficiency_pct:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 45
+        parasitic_load_pct:
+          type: number
+          minimum: 0
+          maximum: 30
+        is_enabled:
+          type: boolean
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+
+    SimulationSettings:
+      type: object
+      required:
+        - duration_hours
+        - timestep_hours
+        - ambient_temp_c
+        - internal_reuse_priority_pct
+        - pipe_loss_per_100m_pct
+        - min_temp_approach_c
+        - electricity_price_usd_per_kwh
+        - fuel_price_usd_per_kwh_thermal
+        - co2_emission_factor_kg_per_kwh_thermal
+        - co2_emission_factor_kg_per_kwh_electric
+        - optimization_mode
+      properties:
+        duration_hours:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 8760
+        timestep_hours:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 24
+        ambient_temp_c:
+          type: number
+          minimum: -50
+          maximum: 60
+        internal_reuse_priority_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        pipe_loss_per_100m_pct:
+          type: number
+          minimum: 0
+          maximum: 25
+        min_temp_approach_c:
+          type: number
+          minimum: 1
+          maximum: 100
+        electricity_price_usd_per_kwh:
+          type: number
+          minimum: 0
+        fuel_price_usd_per_kwh_thermal:
+          type: number
+          minimum: 0
+        co2_emission_factor_kg_per_kwh_thermal:
+          type: number
+          minimum: 0
+        co2_emission_factor_kg_per_kwh_electric:
+          type: number
+          minimum: 0
+        optimization_mode:
+          $ref: "#/components/schemas/OptimizationMode"
+
+    HeatAllocation:
+      type: object
+      required:
+        - id
+        - source_id
+        - source_factory_id
+        - target_type
+        - allocated_power_kw
+        - allocated_energy_kwh
+        - source_temp_c
+        - delivered_temp_c
+        - transfer_loss_kw
+        - distance_m
+        - priority_score
+      properties:
+        id:
+          type: string
+          format: uuid
+        source_id:
+          type: string
+          format: uuid
+        source_factory_id:
+          type: string
+          format: uuid
+        target_type:
+          $ref: "#/components/schemas/AllocationTargetType"
+        target_id:
+          type: [string, "null"]
+          format: uuid
+        target_factory_id:
+          type: [string, "null"]
+          format: uuid
+        allocated_power_kw:
+          type: number
+          minimum: 0
+        allocated_energy_kwh:
+          type: number
+          minimum: 0
+        source_temp_c:
+          type: number
+        delivered_temp_c:
+          type: number
+        transfer_loss_kw:
+          type: number
+          minimum: 0
+        distance_m:
+          type: number
+          minimum: 0
+        priority_score:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    HeatTransfer:
+      type: object
+      required:
+        - id
+        - source_factory_id
+        - destination_factory_id
+        - source_id
+        - demand_id
+        - sent_power_kw
+        - delivered_power_kw
+        - pipe_loss_kw
+        - sent_energy_kwh
+        - delivered_energy_kwh
+        - pipe_loss_kwh
+        - distance_m
+        - supply_temp_c
+        - delivery_temp_c
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        source_factory_id:
+          type: string
+          format: uuid
+        destination_factory_id:
+          type: string
+          format: uuid
+        source_id:
+          type: string
+          format: uuid
+        demand_id:
+          type: string
+          format: uuid
+        sent_power_kw:
+          type: number
+          minimum: 0
+        delivered_power_kw:
+          type: number
+          minimum: 0
+        pipe_loss_kw:
+          type: number
+          minimum: 0
+        sent_energy_kwh:
+          type: number
+          minimum: 0
+        delivered_energy_kwh:
+          type: number
+          minimum: 0
+        pipe_loss_kwh:
+          type: number
+          minimum: 0
+        distance_m:
+          type: number
+          minimum: 0
+        supply_temp_c:
+          type: number
+        delivery_temp_c:
+          type: number
+        status:
+          $ref: "#/components/schemas/TransferStatus"
+
+    EnergyBalance:
+      type: object
+      required:
+        - total_waste_heat_kwh
+        - total_recoverable_heat_kwh
+        - unrecoverable_heat_kwh
+        - internal_reuse_kwh
+        - transferred_heat_sent_kwh
+        - transferred_heat_delivered_kwh
+        - transfer_losses_kwh
+        - storage_charged_kwh
+        - storage_discharged_kwh
+        - storage_losses_kwh
+        - storage_net_delta_kwh
+        - orc_thermal_input_kwh
+        - electricity_generated_kwh
+        - orc_rejected_heat_kwh
+        - rejected_heat_kwh
+        - conservation_residual_kwh
+        - is_balanced
+        - energy_savings_usd
+        - co2_avoided_kg
+      properties:
+        total_waste_heat_kwh:
+          type: number
+          minimum: 0
+        total_recoverable_heat_kwh:
+          type: number
+          minimum: 0
+        unrecoverable_heat_kwh:
+          type: number
+          minimum: 0
+        internal_reuse_kwh:
+          type: number
+          minimum: 0
+        transferred_heat_sent_kwh:
+          type: number
+          minimum: 0
+        transferred_heat_delivered_kwh:
+          type: number
+          minimum: 0
+        transfer_losses_kwh:
+          type: number
+          minimum: 0
+        storage_charged_kwh:
+          type: number
+          minimum: 0
+        storage_discharged_kwh:
+          type: number
+          minimum: 0
+        storage_losses_kwh:
+          type: number
+          minimum: 0
+        storage_net_delta_kwh:
+          type: number
+        orc_thermal_input_kwh:
+          type: number
+          minimum: 0
+        electricity_generated_kwh:
+          type: number
+          minimum: 0
+        orc_rejected_heat_kwh:
+          type: number
+          minimum: 0
+        rejected_heat_kwh:
+          type: number
+          minimum: 0
+        conservation_residual_kwh:
+          type: number
+        is_balanced:
+          type: boolean
+        energy_savings_usd:
+          type: number
+          minimum: 0
+        co2_avoided_kg:
+          type: number
+          minimum: 0
+
+    SimulationRequest:
+      type: object
+      required: [scenario_name, settings]
+      properties:
+        scenario_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        factory_ids:
+          type: [array, "null"]
+          items:
+            type: string
+            format: uuid
+        settings:
+          $ref: "#/components/schemas/SimulationSettings"
+        storage_override:
+          oneOf:
+            - $ref: "#/components/schemas/StorageConfiguration"
+            - type: "null"
+        orc_override:
+          oneOf:
+            - $ref: "#/components/schemas/ORCConfiguration"
+            - type: "null"
+        ai_allocations:
+          type: [array, "null"]
+          items:
+            $ref: "#/components/schemas/HeatAllocation"
+        include_visualization:
+          type: boolean
+          default: true
+
+    StorageSimulationSummary:
+      type: object
+      required:
+        - storage_id
+        - initial_energy_kwh
+        - final_energy_kwh
+        - fill_pct
+        - total_charged_kwh
+        - total_discharged_kwh
+        - total_losses_kwh
+      properties:
+        storage_id:
+          type: string
+          format: uuid
+        initial_energy_kwh:
+          type: number
+          minimum: 0
+        final_energy_kwh:
+          type: number
+          minimum: 0
+        fill_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        total_charged_kwh:
+          type: number
+          minimum: 0
+        total_discharged_kwh:
+          type: number
+          minimum: 0
+        total_losses_kwh:
+          type: number
+          minimum: 0
+
+    ORCSimulationSummary:
+      type: object
+      required:
+        - orc_id
+        - operating_status
+        - thermal_input_kwh
+        - net_electricity_kwh
+        - rejected_heat_kwh
+        - average_efficiency_pct
+      properties:
+        orc_id:
+          type: string
+          format: uuid
+        operating_status:
+          $ref: "#/components/schemas/ORCOperatingStatus"
+        thermal_input_kwh:
+          type: number
+          minimum: 0
+        net_electricity_kwh:
+          type: number
+          minimum: 0
+        rejected_heat_kwh:
+          type: number
+          minimum: 0
+        average_efficiency_pct:
+          type: number
+          minimum: 0
+          maximum: 45
+
+    SimulationTimestep:
+      type: object
+      required:
+        - hour_index
+        - recoverable_heat_kwh
+        - internal_reuse_kwh
+        - transferred_heat_kwh
+        - storage_soc_pct
+        - electricity_generated_kwh
+        - rejected_heat_kwh
+      properties:
+        hour_index:
+          type: integer
+          minimum: 0
+        recoverable_heat_kwh:
+          type: number
+          minimum: 0
+        internal_reuse_kwh:
+          type: number
+          minimum: 0
+        transferred_heat_kwh:
+          type: number
+          minimum: 0
+        storage_soc_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        electricity_generated_kwh:
+          type: number
+          minimum: 0
+        rejected_heat_kwh:
+          type: number
+          minimum: 0
+
+    Factory3DNode:
+      type: object
+      required:
+        - factory_id
+        - name
+        - factory_type
+        - coordinates
+        - waste_heat_kw
+        - demand_kw
+        - status
+      properties:
+        factory_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        factory_type:
+          $ref: "#/components/schemas/FactoryType"
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        waste_heat_kw:
+          type: number
+          minimum: 0
+        demand_kw:
+          type: number
+          minimum: 0
+        status:
+          $ref: "#/components/schemas/TransferStatus"
+
+    VisualizationFlow:
+      type: object
+      required:
+        - flow_id
+        - source_factory_id
+        - heat_flow_power_kw
+        - flow_type
+        - flow_status
+        - source_coordinates
+        - destination_coordinates
+        - temperature_c
+      properties:
+        flow_id:
+          type: string
+          format: uuid
+        source_factory_id:
+          type: string
+          format: uuid
+        destination_factory_id:
+          type: [string, "null"]
+          format: uuid
+        destination_entity_id:
+          type: [string, "null"]
+          format: uuid
+        heat_flow_power_kw:
+          type: number
+          minimum: 0
+        flow_type:
+          $ref: "#/components/schemas/VisualizationFlowType"
+        flow_status:
+          $ref: "#/components/schemas/VisualizationFlowStatus"
+        source_coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        destination_coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        temperature_c:
+          type: number
+
+    VisualizationData:
+      type: object
+      required:
+        - simulation_id
+        - timestamp
+        - storage_fill_pct
+        - storage_energy_kwh
+        - storage_coordinates
+        - orc_operating_status
+        - orc_electrical_output_kw
+        - orc_coordinates
+        - factories
+        - flows
+      properties:
+        simulation_id:
+          type: string
+          format: uuid
+        timestamp:
+          type: string
+          format: date-time
+        storage_fill_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        storage_energy_kwh:
+          type: number
+          minimum: 0
+        storage_coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        orc_operating_status:
+          $ref: "#/components/schemas/ORCOperatingStatus"
+        orc_electrical_output_kw:
+          type: number
+          minimum: 0
+        orc_coordinates:
+          $ref: "#/components/schemas/Coordinates"
+        factories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Factory3DNode"
+        flows:
+          type: array
+          items:
+            $ref: "#/components/schemas/VisualizationFlow"
+
+    SimulationResult:
+      type: object
+      required:
+        - simulation_id
+        - scenario_name
+        - status
+        - created_at
+        - settings
+        - energy_balance
+        - allocations
+        - transfers
+        - storage_state
+        - orc_state
+        - timestep_series
+      properties:
+        simulation_id:
+          type: string
+          format: uuid
+        scenario_name:
+          type: string
+        status:
+          type: string
+          enum: [completed, failed]
+        created_at:
+          type: string
+          format: date-time
+        settings:
+          $ref: "#/components/schemas/SimulationSettings"
+        energy_balance:
+          $ref: "#/components/schemas/EnergyBalance"
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeatAllocation"
+        transfers:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeatTransfer"
+        storage_state:
+          $ref: "#/components/schemas/StorageSimulationSummary"
+        orc_state:
+          $ref: "#/components/schemas/ORCSimulationSummary"
+        timestep_series:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationTimestep"
+        visualization:
+          oneOf:
+            - $ref: "#/components/schemas/VisualizationData"
+            - type: "null"
+
+    SimulationCompareRequest:
+      type: object
+      required: [baseline_simulation_id, candidate_simulation_ids]
+      properties:
+        baseline_simulation_id:
+          type: string
+          format: uuid
+        candidate_simulation_ids:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+            format: uuid
+
+    SimulationCompareDelta:
+      type: object
+      required:
+        - simulation_id
+        - scenario_name
+        - recovered_heat_delta_kwh
+        - electricity_delta_kwh
+        - savings_delta_usd
+        - co2_avoided_delta_kg
+      properties:
+        simulation_id:
+          type: string
+          format: uuid
+        scenario_name:
+          type: string
+        recovered_heat_delta_kwh:
+          type: number
+        electricity_delta_kwh:
+          type: number
+        savings_delta_usd:
+          type: number
+        co2_avoided_delta_kg:
+          type: number
+
+    SimulationCompareResult:
+      type: object
+      required: [baseline, comparisons]
+      properties:
+        baseline:
+          $ref: "#/components/schemas/SimulationResult"
+        comparisons:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationCompareDelta"
+
+    StorageSimulateRequest:
+      type: object
+      required: [timestep_hours, charge_power_profile_kw, discharge_power_profile_kw]
+      properties:
+        timestep_hours:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 24
+        charge_power_profile_kw:
+          type: array
+          minItems: 1
+          items:
+            type: number
+            minimum: 0
+        discharge_power_profile_kw:
+          type: array
+          minItems: 1
+          items:
+            type: number
+            minimum: 0
+        storage_override:
+          oneOf:
+            - $ref: "#/components/schemas/StorageConfiguration"
+            - type: "null"
+
+    StorageSimulateResult:
+      type: object
+      required:
+        - summary
+        - soc_series_pct
+        - energy_series_kwh
+      properties:
+        summary:
+          $ref: "#/components/schemas/StorageSimulationSummary"
+        soc_series_pct:
+          type: array
+          items:
+            type: number
+            minimum: 0
+            maximum: 100
+        energy_series_kwh:
+          type: array
+          items:
+            type: number
+            minimum: 0
+
+    ORCSimulateRequest:
+      type: object
+      required: [thermal_input_kw, source_temp_c, duration_hours, ambient_temp_c]
+      properties:
+        thermal_input_kw:
+          type: number
+          minimum: 0
+        source_temp_c:
+          type: number
+          exclusiveMinimum: 0
+        duration_hours:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 8760
+        ambient_temp_c:
+          type: number
+          minimum: -50
+          maximum: 60
+        orc_override:
+          oneOf:
+            - $ref: "#/components/schemas/ORCConfiguration"
+            - type: "null"
+
+    ORCSimulateResult:
+      type: object
+      required:
+        - operating_status
+        - gross_electricity_kwh
+        - parasitic_loss_kwh
+        - net_electricity_kwh
+        - rejected_heat_kwh
+        - effective_efficiency_pct
+      properties:
+        operating_status:
+          $ref: "#/components/schemas/ORCOperatingStatus"
+        gross_electricity_kwh:
+          type: number
+          minimum: 0
+        parasitic_loss_kwh:
+          type: number
+          minimum: 0
+        net_electricity_kwh:
+          type: number
+          minimum: 0
+        rejected_heat_kwh:
+          type: number
+          minimum: 0
+        effective_efficiency_pct:
+          type: number
+          minimum: 0
+          maximum: 45
+
+    AIMatchRequest:
+      type: object
+      required: [min_temp_approach_c, max_distance_m, pipe_loss_per_100m_pct]
+      properties:
+        factory_ids:
+          type: [array, "null"]
+          items:
+            type: string
+            format: uuid
+        min_temp_approach_c:
+          type: number
+          minimum: 1
+          maximum: 100
+        max_distance_m:
+          type: number
+          exclusiveMinimum: 0
+        pipe_loss_per_100m_pct:
+          type: number
+          minimum: 0
+          maximum: 25
+
+    HeatMatchCandidate:
+      type: object
+      required:
+        - source_id
+        - demand_id
+        - source_factory_id
+        - destination_factory_id
+        - match_score
+        - feasible_power_kw
+        - distance_m
+        - temp_margin_c
+        - estimated_loss_pct
+      properties:
+        source_id:
+          type: string
+          format: uuid
+        demand_id:
+          type: string
+          format: uuid
+        source_factory_id:
+          type: string
+          format: uuid
+        destination_factory_id:
+          type: string
+          format: uuid
+        match_score:
+          type: number
+          minimum: 0
+          maximum: 1
+        feasible_power_kw:
+          type: number
+          minimum: 0
+        distance_m:
+          type: number
+          minimum: 0
+        temp_margin_c:
+          type: number
+        estimated_loss_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    AIMatchResult:
+      type: object
+      required: [generated_at, matches]
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeatMatchCandidate"
+
+    AIOptimizeRequest:
+      type: object
+      required: [simulation_settings, objective]
+      properties:
+        simulation_settings:
+          $ref: "#/components/schemas/SimulationSettings"
+        factory_ids:
+          type: [array, "null"]
+          items:
+            type: string
+            format: uuid
+        objective:
+          type: string
+          enum: [maximize_savings, minimize_co2, maximize_heat_recovery]
+
+    AIOptimizeResult:
+      type: object
+      required:
+        - optimization_id
+        - solver_status
+        - objective_value
+        - allocations
+        - recommendations
+        - generated_at
+      properties:
+        optimization_id:
+          type: string
+          format: uuid
+        solver_status:
+          type: string
+          enum: [optimal, feasible, fallback_heuristic]
+        objective_value:
+          type: number
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeatAllocation"
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recommendation"
+        generated_at:
+          type: string
+          format: date-time
+
+    AIForecastRequest:
+      type: object
+      required: [factory_id, horizon_hours]
+      properties:
+        factory_id:
+          type: string
+          format: uuid
+        demand_id:
+          type: [string, "null"]
+          format: uuid
+        horizon_hours:
+          type: integer
+          minimum: 1
+          maximum: 168
+
+    ForecastPoint:
+      type: object
+      required:
+        - timestamp
+        - hour_offset
+        - predicted_demand_kw
+        - lower_bound_kw
+        - upper_bound_kw
+        - predicted_temp_c
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        hour_offset:
+          type: integer
+          minimum: 1
+        predicted_demand_kw:
+          type: number
+          minimum: 0
+        lower_bound_kw:
+          type: number
+          minimum: 0
+        upper_bound_kw:
+          type: number
+          minimum: 0
+        predicted_temp_c:
+          type: number
+
+    ForecastResult:
+      type: object
+      required:
+        - forecast_id
+        - factory_id
+        - horizon_hours
+        - generated_at
+        - model_name
+        - points
+        - total_predicted_energy_kwh
+        - confidence_level_pct
+      properties:
+        forecast_id:
+          type: string
+          format: uuid
+        factory_id:
+          type: string
+          format: uuid
+        demand_id:
+          type: [string, "null"]
+          format: uuid
+        horizon_hours:
+          type: integer
+          minimum: 1
+          maximum: 168
+        generated_at:
+          type: string
+          format: date-time
+        model_name:
+          type: string
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastPoint"
+        total_predicted_energy_kwh:
+          type: number
+          minimum: 0
+        confidence_level_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    Recommendation:
+      type: object
+      required:
+        - id
+        - category
+        - severity
+        - title
+        - description
+        - affected_factory_ids
+        - estimated_heat_recovery_kwh
+        - estimated_cost_savings_usd
+        - estimated_co2_reduction_kg
+        - confidence_score
+        - recommended_action
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          $ref: "#/components/schemas/RecommendationCategory"
+        severity:
+          $ref: "#/components/schemas/RecommendationSeverity"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        affected_factory_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        estimated_heat_recovery_kwh:
+          type: number
+          minimum: 0
+        estimated_cost_savings_usd:
+          type: number
+          minimum: 0
+        estimated_co2_reduction_kg:
+          type: number
+          minimum: 0
+        confidence_score:
+          type: number
+          minimum: 0
+          maximum: 1
+        recommended_action:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - version
+        - database
+        - simulation_engine
+        - ai_engine
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded]
+        version:
+          type: string
+        database:
+          type: string
+          enum: [connected, disconnected]
+        simulation_engine:
+          type: string
+          enum: [ready, error]
+        ai_engine:
+          type: string
+          enum: [ready, error]
+        timestamp:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required: [error_code, message]
+      properties:
+        error_code:
+          type: string
+        message:
+          type: string
+        details:
+          type: [object, "null"]
+          additionalProperties: true
