@@ -3,6 +3,9 @@ import { AppLayout } from "@/layouts/AppLayout";
 import { FactoriesPage } from "@/pages/FactoriesPage";
 import { FactoryDetailPage } from "@/pages/FactoryDetailPage";
 import { FactoryFormPage } from "@/pages/FactoryFormPage";
+import { HeatSourceDetailPage } from "@/pages/HeatSourceDetailPage";
+import { HeatSourceFormPage } from "@/pages/HeatSourceFormPage";
+import { HeatSourcesPage } from "@/pages/HeatSourcesPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { SectionPlaceholderPage } from "@/pages/SectionPlaceholderPage";
 
@@ -16,16 +19,10 @@ export function App() {
           <Route path="factories/new" element={<FactoryFormPage />} />
           <Route path="factories/:factoryId" element={<FactoryDetailPage />} />
           <Route path="factories/:factoryId/edit" element={<FactoryFormPage />} />
-          <Route
-            path="heat-sources"
-            element={
-              <SectionPlaceholderPage
-                title="Heat Sources"
-                description="Configure waste-heat streams, temperatures, and recoverable thermal power."
-                endpointHint="/api/v1/factories/{id}/heat-sources"
-              />
-            }
-          />
+          <Route path="heat-sources" element={<HeatSourcesPage />} />
+          <Route path="heat-sources/new" element={<HeatSourceFormPage />} />
+          <Route path="heat-sources/:sourceId" element={<HeatSourceDetailPage />} />
+          <Route path="heat-sources/:sourceId/edit" element={<HeatSourceFormPage />} />
           <Route
             path="heat-demands"
             element={
