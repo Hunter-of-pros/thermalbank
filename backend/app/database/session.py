@@ -10,8 +10,15 @@ DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql+psycopg://thermalbank:thermalbank@localhost:5432/thermalbank",
 )
+POSTGRES_SCHEMA = os.getenv("POSTGRES_SCHEMA", "public")
 
-_connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+_is_sqlite = DATABASE_URL.startswith("sqlite")
+if _is_sqlite:
+    _connect_args: dict[str, object] = {"check_same_thread": False}
+elif POSTGRES_SCHEMA and POSTGRES_SCHEMA != "public":
+    _connect_args = {"options": f"-c search_path={POSTGRES_SCHEMA}"}
+else:
+    _connect_args = {}
 
 engine = create_engine(
     DATABASE_URL,
@@ -36,8 +43,12 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def init_db() -> None:
-    """Create all database tables if they do not exist."""
+    """Create the target PostgreSQL schema (if configured) and all database tables."""
     from app.models import domain  # noqa: F401
+
+    if not _is_sqlite and POSTGRES_SCHEMA and POSTGRES_SCHEMA != "public":
+        with engine.begin() as conn:
+            conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{POSTGRES_SCHEMA}"'))
 
     Base.metadata.create_all(bind=engine)
 
