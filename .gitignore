@@ -24,3 +24,5 @@ frontend/.vite/
 .vscode/
 .idea/
 *.log
+
+frontend/.env.development
