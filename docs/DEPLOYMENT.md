@@ -30,8 +30,8 @@ DATABASE_URL="postgresql://<user>:<password>@<direct-host>/neondb?sslmode=requir
   .venv/bin/alembic upgrade head
 ```
 
-### 3. Seed Demo Data Intentionally (Public Demo Only)
-Run once only if provisioning a public demo environment with the simulated factories (skip for non-demo environments):
+### 3. Seed Baseline Facilities Intentionally (Optional)
+Run once only if provisioning an environment with the pre-configured baseline industrial-park profiles (skip for empty production setups):
 
 ```bash
 cd backend

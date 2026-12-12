@@ -1,6 +1,6 @@
 # ThermalBank — Judges Demonstration Runbook
 
-> **Important Disclosure:** All default factory telemetry in ThermalBank (`Atlas Cement Works (Simulated)`, `Vanguard Steel Mill (Simulated)`, `LoomCraft Textiles (Simulated)`, `FreshPeak Foods (Simulated)`) is **simulated engineering data** from our seed dataset—not live industrial SCADA sensor feeds. The thermodynamic simulation engine, energy-balance validator, AI matching/optimization, PostgreSQL/SQLite persistence, and 3D Digital Twin all execute live calculations in real time.
+> **Data Provenance Note:** The pre-seeded baseline park facilities (`Atlas Cement Works (Simulated)`, `Vanguard Steel Mill (Simulated)`, `LoomCraft Textiles (Simulated)`, `FreshPeak Foods (Simulated)`) use representative engineering parameters rather than live plant SCADA telemetry feeds. Users can also create and modify plant parameters dynamically, while the thermodynamic simulation engine, energy-balance validator, AI matching/optimization, PostgreSQL/SQLite persistence, and 3D Digital Twin execute live calculations in real time.
 
 ---
 

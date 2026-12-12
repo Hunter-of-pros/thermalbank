@@ -13,8 +13,8 @@ This guide covers local SQLite development, managed PostgreSQL setup (without lo
   - `true` in local development (`ENVIRONMENT=development`) to allow non-destructive `Base.metadata.create_all()` on startup.
   - `false` in production (`ENVIRONMENT=production`), where schema changes are managed exclusively by Alembic.
 - `AUTO_SEED_DEMO_DATA`:
-  - `true` in local development to seed the 4 simulated industrial-park factories on empty databases.
-  - `false` in production so live databases never receive synthetic demo records automatically.
+  - `true` in local development to seed the 4 baseline industrial-park facilities on empty databases.
+  - `false` in production so live databases never receive baseline seed records automatically.
 
 ## 2. Local SQLite Setup (No Docker Required)
 
@@ -29,7 +29,7 @@ pip install -r requirements.txt -r ../simulation-engine/requirements.txt -r ../a
 # 2. If starting fresh with a new SQLite file, run Alembic migrations:
 DATABASE_URL=sqlite:///./thermalbank.db .venv/bin/alembic upgrade head
 
-# 3. Optional: seed simulated industrial-park demo data explicitly
+# 3. Optional: seed baseline industrial-park profiles explicitly
 DATABASE_URL=sqlite:///./thermalbank.db PYTHONPATH=. .venv/bin/python -m app.database.seed
 
 # 4. Run API server
@@ -63,7 +63,7 @@ DATABASE_URL="postgresql://<user>:<password>@<ep-direct-host>.aws.neon.tech/<dbn
   .venv/bin/alembic upgrade head
 ```
 
-4. Only if provisioning a **public demo** environment that needs the simulated factories, seed explicitly once (also using your **Direct** Neon URL):
+4. Only if provisioning a pre-populated environment that needs the baseline industrial-park profiles, seed explicitly once (also using your **Direct** Neon URL):
 
 ```bash
 cd backend
