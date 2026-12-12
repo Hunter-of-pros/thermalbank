@@ -16,7 +16,7 @@ flowchart LR
 
 ## 2. Core Architectural Principles
 
-1. **Single Source of Truth**: [`shared/contracts/openapi.yaml`](file:///Users/apple/Desktop/thermalbank/shared/contracts/openapi.yaml) defines all REST routes and domain DTOs. [`shared/types/frontend-types.ts`](file:///Users/apple/Desktop/thermalbank/shared/types/frontend-types.ts) is auto-generated from it.
+1. **Single Source of Truth**: [`shared/contracts/openapi.yaml`](../shared/contracts/openapi.yaml) defines all REST routes and domain DTOs. [`shared/types/frontend-types.ts`](../shared/types/frontend-types.ts) is auto-generated from it.
 2. **Physical Conservation Authority**: `simulation-engine` (`thermalbank_engine`) is the sole authority for thermodynamic physics, pipeline heat losses, thermal storage SoC, ORC generation, and energy conservation (`|residual| <= 1e-3 kWh`).
 3. **No Duplicate Calculations**: Neither `backend`, `ai-engine`, `frontend`, nor `digital-twin` may re-implement heat recovery, transfer loss, storage dynamics, or ORC equations.
 4. **Clear AI vs. Physics Separation**: `ai-engine` proposes optimal allocations and forecasts; `simulation-engine` validates and executes them under physical laws.
@@ -26,7 +26,7 @@ flowchart LR
 
 | Module | Owner | Stack |
 | :--- | :--- | :--- |
-| `frontend/src/` (excl. `digital-twin/`) | Member 1 | React, Vite, TypeScript, Tailwind CSS, shadcn/ui, Recharts |
-| `backend/` | Member 2 | Python, FastAPI, PostgreSQL, SQLAlchemy, Pydantic v2 |
-| `ai-engine/` | Member 3 | Python, NumPy, Pandas, Scikit-learn, Google OR-Tools |
+| `frontend/src/` (excl. `digital-twin/`) | Member 1 | React, Vite, TypeScript, Tailwind CSS, Radix UI, Recharts |
+| `backend/` | Member 2 | Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, Pydantic v2 |
+| `ai-engine/` | Member 3 | Python, NumPy, deterministic matching/optimization/forecasting heuristics |
 | `simulation-engine/` & `frontend/src/digital-twin/` | Member 4 | Python, NumPy, Three.js, React Three Fiber, Drei |

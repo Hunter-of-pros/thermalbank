@@ -133,6 +133,12 @@ class OperatingSchedule(BaseModel):
     days_per_week: int = Field(ge=1, le=7)
     capacity_factor: float = Field(ge=0.0, le=1.0)
 
+    @model_validator(mode="after")
+    def validate_hours(self) -> "OperatingSchedule":
+        if self.end_hour <= self.start_hour:
+            raise ValueError("end_hour must be greater than start_hour")
+        return self
+
 
 class Factory(BaseModel):
     id: UUID
@@ -200,6 +206,14 @@ class HeatSourceCreate(BaseModel):
     availability_factor: float = Field(default=0.95, ge=0.0, le=1.0)
     is_active: bool = True
 
+    @model_validator(mode="after")
+    def validate_thermodynamics(self) -> "HeatSourceCreate":
+        if self.recoverable_power_kw > self.thermal_power_kw:
+            raise ValueError("recoverable_power_kw cannot exceed thermal_power_kw")
+        if self.min_recoverable_temp_c >= self.temperature_c:
+            raise ValueError("min_recoverable_temp_c must be < temperature_c")
+        return self
+
 
 class HeatSourceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
@@ -237,6 +251,12 @@ class HeatDemandCreate(BaseModel):
     flexible: bool = True
     is_active: bool = True
 
+    @model_validator(mode="after")
+    def validate_temperatures(self) -> "HeatDemandCreate":
+        if self.max_temperature_c is not None and self.max_temperature_c < self.required_temperature_c:
+            raise ValueError("max_temperature_c cannot be lower than required_temperature_c")
+        return self
+
 
 class HeatDemandUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
@@ -265,6 +285,14 @@ class StorageConfiguration(BaseModel):
     operating_temp_c: float = Field(gt=0, le=1000)
     coordinates: Coordinates
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def validate_bounds(self) -> "StorageConfiguration":
+        if self.initial_energy_kwh > self.capacity_kwh:
+            raise ValueError("initial_energy_kwh cannot exceed capacity_kwh")
+        if self.min_soc_pct >= self.max_soc_pct:
+            raise ValueError("max_soc_pct must be greater than min_soc_pct")
+        return self
 
 
 class StorageConfigurationUpdate(BaseModel):
@@ -296,6 +324,14 @@ class ORCConfiguration(BaseModel):
     is_enabled: bool
     coordinates: Coordinates
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def validate_ranges(self) -> "ORCConfiguration":
+        if self.nominal_input_temp_c < self.min_input_temp_c:
+            raise ValueError("nominal_input_temp_c cannot be lower than min_input_temp_c")
+        if self.max_thermal_input_kw < self.min_thermal_input_kw:
+            raise ValueError("max_thermal_input_kw cannot be lower than min_thermal_input_kw")
+        return self
 
 
 class ORCConfigurationUpdate(BaseModel):

@@ -1,3 +1,4 @@
+import { frontendConfig } from "../lib/env";
 import type {
   AIMatchRequest,
   AIMatchResult,
@@ -31,9 +32,11 @@ import type {
   StorageSimulateResult,
 } from "../types";
 
-const BASE_URL =
-  (import.meta as unknown as { env?: Record<string, string> }).env
-    ?.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
+const COLD_START_HINT =
+  "Unable to reach the ThermalBank backend right now (the serverless backend may still be initializing). Please wait a moment and click Retry.";
+
+const RETRYABLE_HTTP_STATUSES = new Set([502, 503, 504]);
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export class ApiClientError extends Error {
   constructor(
@@ -45,23 +48,131 @@ export class ApiClientError extends Error {
   }
 }
 
+function normalizeErrorPayload(status: number, statusText: string, raw: unknown): ErrorResponse {
+  const fallbackMsg = statusText ? `HTTP ${status}: ${statusText}` : `HTTP ${status} error`;
+  if (typeof raw !== "object" || raw === null) {
+    if (RETRYABLE_HTTP_STATUSES.has(status)) {
+      return { error_code: "BACKEND_WAKING", message: `HTTP ${status}: ${COLD_START_HINT}` };
+    }
+    return { error_code: "HTTP_ERROR", message: fallbackMsg };
+  }
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.message === "string" && obj.message.trim() !== "") {
+    const detailsObj =
+      typeof obj.details === "object" && obj.details !== null
+        ? (obj.details as Record<string, unknown>)
+        : null;
+    let displayMsg = `HTTP ${status}: ${obj.message}`;
+    if (detailsObj && Array.isArray(detailsObj.errors) && detailsObj.errors.length > 0) {
+      const firstErr = detailsObj.errors[0] as Record<string, unknown> | undefined;
+      if (firstErr && typeof firstErr.msg === "string") {
+        const loc = Array.isArray(firstErr.loc)
+          ? firstErr.loc.filter((part) => part !== "body").join(".")
+          : "";
+        displayMsg = loc
+          ? `HTTP ${status}: ${loc} — ${firstErr.msg}`
+          : `HTTP ${status}: ${firstErr.msg}`;
+      }
+    }
+    return {
+      error_code: typeof obj.error_code === "string" ? obj.error_code : "HTTP_ERROR",
+      message: displayMsg,
+      details: detailsObj,
+    };
+  }
+  if (typeof obj.detail === "string" && obj.detail.trim() !== "") {
+    return { error_code: "HTTP_ERROR", message: `HTTP ${status}: ${obj.detail}` };
+  }
+  if (typeof obj.detail === "object" && obj.detail !== null && !Array.isArray(obj.detail)) {
+    const detailObj = obj.detail as Record<string, unknown>;
+    const msg =
+      typeof detailObj.message === "string" && detailObj.message.trim() !== ""
+        ? `HTTP ${status}: ${detailObj.message}`
+        : fallbackMsg;
+    return {
+      error_code: typeof detailObj.error_code === "string" ? detailObj.error_code : "HTTP_ERROR",
+      message: msg,
+    };
+  }
+  if (Array.isArray(obj.detail) && obj.detail.length > 0) {
+    const first = obj.detail[0] as Record<string, unknown> | undefined;
+    if (first && typeof first.msg === "string") {
+      return { error_code: "VALIDATION_ERROR", message: `HTTP ${status}: ${first.msg}` };
+    }
+  }
+  return { error_code: "HTTP_ERROR", message: fallbackMsg };
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      headers: { "Content-Type": "application/json", ...init?.headers },
+      ...init,
+      signal: init?.signal ?? controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json", ...init?.headers },
-    ...init,
+  if (!frontendConfig.apiBaseUrl) {
+    throw new ApiClientError(0, {
+      error_code: "FRONTEND_CONFIG_ERROR",
+      message:
+        frontendConfig.configError ??
+        "Missing VITE_API_BASE_URL configuration in production build.",
+    });
+  }
+
+  const url = `${frontendConfig.apiBaseUrl}${path}`;
+  const method = (init?.method ?? "GET").toUpperCase();
+  const isTestMode =
+    (import.meta as unknown as { env?: Record<string, string> }).env?.MODE === "test";
+  const maxAttempts = method === "GET" && !isTestMode ? 3 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let response: Response;
+    try {
+      response = await fetchWithTimeout(url, init);
+    } catch (err) {
+      if (attempt < maxAttempts) {
+        await delay(700 * attempt);
+        continue;
+      }
+      const isTimeout = err instanceof DOMException && err.name === "AbortError";
+      throw new ApiClientError(0, {
+        error_code: isTimeout ? "BACKEND_TIMEOUT" : "BACKEND_UNAVAILABLE",
+        message: COLD_START_HINT,
+      });
+    }
+
+    if (!response.ok) {
+      if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < maxAttempts) {
+        await delay(900 * attempt);
+        continue;
+      }
+      const rawBody: unknown = await response.json().catch(() => null);
+      const errorPayload = normalizeErrorPayload(response.status, response.statusText, rawBody);
+      throw new ApiClientError(response.status, errorPayload);
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+    return (await response.json()) as T;
+  }
+
+  throw new ApiClientError(0, {
+    error_code: "BACKEND_UNAVAILABLE",
+    message: COLD_START_HINT,
   });
-
-  if (!response.ok) {
-    const errorPayload: ErrorResponse = await response
-      .json()
-      .catch(() => ({ error_code: "HTTP_ERROR", message: response.statusText }));
-    throw new ApiClientError(response.status, errorPayload);
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  return (await response.json()) as T;
 }
 
 /**

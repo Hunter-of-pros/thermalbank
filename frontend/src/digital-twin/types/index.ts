@@ -14,3 +14,12 @@ export type {
   VisualizationFlowStatus,
   VisualizationFlowType,
 } from "../../../../shared/types/frontend-types";
+
+/** Local UI-only inspection target for equipment click selection in the 3D scene. */
+export type InspectedEntity =
+  | { kind: "factory"; factoryId: string }
+  | { kind: "heat_exchanger"; factoryId: string; label: string }
+  | { kind: "pipe"; flowId: string }
+  | { kind: "storage" }
+  | { kind: "orc" }
+  | null;

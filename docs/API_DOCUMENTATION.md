@@ -1,7 +1,7 @@
 # ThermalBank API Documentation
 
 **Base URL**: `http://localhost:8000/api/v1`
-**Formal Machine-Readable Contract**: [`shared/contracts/openapi.yaml`](file:///Users/apple/Desktop/thermalbank/shared/contracts/openapi.yaml)
+**Formal Machine-Readable Contract**: [`shared/contracts/openapi.yaml`](../shared/contracts/openapi.yaml)
 
 All JSON payloads use `snake_case`, UUID v4 identifiers, and engineering units (`kW`, `kWh`, `°C`, `hours`, `meters`, `pct` 0–100).
 
@@ -43,4 +43,4 @@ All JSON payloads use `snake_case`, UUID v4 identifiers, and engineering units (
   - `400 Bad Request`: Thermodynamic or conservation violation (e.g., `recoverable_power_kw > thermal_power_kw`).
   - `404 Not Found`: Unknown UUID.
   - `422 Unprocessable Entity`: Schema validation error (types, missing required fields, range violations).
-- Detailed request/response schemas and JSON examples for every endpoint are maintained directly in [`shared/contracts/openapi.yaml`](file:///Users/apple/Desktop/thermalbank/shared/contracts/openapi.yaml) and interactively served by FastAPI at `http://localhost:8000/api/v1/docs`.
+- Detailed request/response schemas and JSON examples for every endpoint are maintained directly in [`shared/contracts/openapi.yaml`](../shared/contracts/openapi.yaml) and interactively served by FastAPI at `http://localhost:8000/api/v1/docs`.

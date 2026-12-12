@@ -18,9 +18,17 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 *.tsbuildinfo
+.vercel/
 
 # OS & Editors
 .DS_Store
 .vscode/
 .idea/
 *.log
+
+# Local SQLite databases
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+.vercel
+.env*

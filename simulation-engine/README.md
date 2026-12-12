@@ -4,10 +4,11 @@
 **Owned Path**: `simulation-engine/`
 
 ## Responsibilities
-- Heat recovery calculations (`recovery.py`).
-- Pipeline heat transfer & thermal loss calculations (`transfer.py`).
-- Thermal energy storage SoC dynamics (`storage.py`).
-- ORC electricity generation calculations (`orc.py`).
+- Heat recovery, recovery loss, and unrecovered heat calculations (`recovery.py`).
+- Pipeline heat transfer, configurable transfer efficiency, and temperature compatibility (`transfer.py`).
+- Thermal energy storage charging, discharging, SoC tracking, and standby losses (`storage.py`).
+- ORC electricity generation and condenser heat rejection (`orc.py`).
+- Unallocated & non-overlapping rejected heat accounting (`rejected_heat.py`).
 - Global energy conservation verification (`energy_balance.py`).
 - Top-level `run_simulation()` orchestrator emitting `VisualizationDataModel` (`simulation.py`).
 
@@ -21,5 +22,8 @@
 cd simulation-engine
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+
+# Run with pytest (inside venv) or built-in unittest:
 pytest
+python3 -m unittest discover -s tests -p "test_simulation_engine.py" -v
 ```
