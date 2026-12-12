@@ -67,6 +67,13 @@ from app.services.simulation_service import (
 router = APIRouter()
 
 
+def _validation_error(message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail={"error_code": "VALIDATION_ERROR", "message": message},
+    )
+
+
 def _get_factory_or_404(db: Session, factory_id: UUID) -> FactoryModel:
     factory = db.get(FactoryModel, factory_id)
     if not factory:
@@ -181,6 +188,12 @@ def update_heat_source(source_id: UUID, payload: HeatSourceUpdate, db: Session =
         )
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(source, key, value)
+    if source.recoverable_power_kw > source.thermal_power_kw:
+        db.rollback()
+        raise _validation_error("recoverable_power_kw cannot exceed thermal_power_kw")
+    if source.min_recoverable_temp_c >= source.temperature_c:
+        db.rollback()
+        raise _validation_error("min_recoverable_temp_c must be < temperature_c")
     db.commit()
     db.refresh(source)
     return HeatSource.model_validate(source, from_attributes=True)
@@ -238,6 +251,9 @@ def update_heat_demand(demand_id: UUID, payload: HeatDemandUpdate, db: Session =
         )
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(demand, key, value)
+    if demand.max_temperature_c is not None and demand.max_temperature_c < demand.required_temperature_c:
+        db.rollback()
+        raise _validation_error("max_temperature_c cannot be lower than required_temperature_c")
     db.commit()
     db.refresh(demand)
     return HeatDemand.model_validate(demand, from_attributes=True)
@@ -302,6 +318,12 @@ def update_storage_config(payload: StorageConfigurationUpdate, db: Session = Dep
         )
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(storage, key, value)
+    if storage.initial_energy_kwh > storage.capacity_kwh:
+        db.rollback()
+        raise _validation_error("initial_energy_kwh cannot exceed capacity_kwh")
+    if storage.min_soc_pct >= storage.max_soc_pct:
+        db.rollback()
+        raise _validation_error("max_soc_pct must be greater than min_soc_pct")
     db.commit()
     db.refresh(storage)
     return StorageConfiguration.model_validate(storage, from_attributes=True)
@@ -338,6 +360,12 @@ def update_orc_config(payload: ORCConfigurationUpdate, db: Session = Depends(get
         )
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(orc, key, value)
+    if orc.nominal_input_temp_c < orc.min_input_temp_c:
+        db.rollback()
+        raise _validation_error("nominal_input_temp_c cannot be lower than min_input_temp_c")
+    if orc.max_thermal_input_kw < orc.min_thermal_input_kw:
+        db.rollback()
+        raise _validation_error("max_thermal_input_kw cannot be lower than min_thermal_input_kw")
     db.commit()
     db.refresh(orc)
     return ORCConfiguration.model_validate(orc, from_attributes=True)

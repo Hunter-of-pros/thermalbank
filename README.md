@@ -41,7 +41,7 @@ Industrial plants in energy-intensive sectors such as cement and steel exhaust l
 > **Public Demo Notes:**
 > - The live site runs end-to-end against Neon PostgreSQL and executes real backend physics calculations, energy-balance checks, AI matching/optimization endpoints, and simulation persistence.
 > - Default factory profiles in the public instance are **seeded engineering demo data** (labeled `(Simulated)`), not live SCADA telemetry feeds.
-> - Persistent CRUD edits on factories, heat sources, heat demands, storage config, and ORC config can be locked in public demo mode (`DEMO_PROTECT_MUTATIONS=true`, returning HTTP `403 DEMO_MUTATION_DISABLED`), while simulation runs, comparisons, AI endpoints, and the 3D digital twin remain open.
+> - Persistent CRUD writes on factories, heat sources, heat demands, storage config, and ORC config are controlled by `DEMO_PROTECT_MUTATIONS` (enabled when `false` in editable mode; locked with HTTP `403 DEMO_MUTATION_DISABLED` when `true` in protected public-demo mode). Simulations, comparisons, AI endpoints, and the 3D digital twin remain open in both modes.
 
 ---
 
@@ -344,7 +344,7 @@ ThermalBank is deployed as a **single-project multi-service Vercel application**
 - **Neon PostgreSQL Split Connection Strategy ([`docs/DATABASE_SETUP.md`](docs/DATABASE_SETUP.md)):**
   - **Direct URL** (without `-pooler`): Run `alembic upgrade head` (and optional `python -m app.database.seed`) before releasing.
   - **Pooled URL** (hostname contains `-pooler`): Set as `DATABASE_URL` in Vercel Project Environment Variables. [`backend/app/database/session.py`](backend/app/database/session.py) detects `-pooler` hosts and sets `prepare_threshold=None` for Psycopg 3 PgBouncer compatibility.
-- **Production Environment Settings:** Set `ENVIRONMENT=production`, `AUTO_INIT_DB=false`, `AUTO_SEED_DEMO_DATA=false`, `DEMO_PROTECT_MUTATIONS=true`, `CORS_ORIGINS=https://thermalbank-kappa.vercel.app`, `VITE_API_BASE_URL=https://thermalbank-kappa.vercel.app`, `REQUIRE_VITE_API_BASE_URL=true`, and `VITE_USE_MOCK=false`.
+- **Production Environment Settings:** Set `ENVIRONMENT=production`, `AUTO_INIT_DB=false`, `AUTO_SEED_DEMO_DATA=false`, `DEMO_PROTECT_MUTATIONS=false` (editable mode, or `true` for protected public-demo mode), `CORS_ORIGINS=https://thermalbank-kappa.vercel.app`, `VITE_API_BASE_URL=https://thermalbank-kappa.vercel.app`, `REQUIRE_VITE_API_BASE_URL=true`, and `VITE_USE_MOCK=false`.
 
 Full step-by-step cloud instructions are documented in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 

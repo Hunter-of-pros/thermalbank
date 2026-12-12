@@ -45,6 +45,21 @@ export function StorageConfigForm({
   const [operatingTempC, setOperatingTempC] = React.useState(String(config.operating_temp_c));
   const [errors, setErrors] = React.useState<FormErrors>({});
 
+  React.useEffect(() => {
+    setName(config.name);
+    setMedium(config.medium);
+    setCapacityKwh(String(config.capacity_kwh));
+    setInitialEnergyKwh(String(config.initial_energy_kwh));
+    setMinSocPct(String(config.min_soc_pct));
+    setMaxSocPct(String(config.max_soc_pct));
+    setMaxChargeKw(String(config.max_charge_power_kw));
+    setMaxDischargeKw(String(config.max_discharge_power_kw));
+    setChargeEffPct(String(config.charge_efficiency_pct));
+    setDischargeEffPct(String(config.discharge_efficiency_pct));
+    setHourlyLossPct(String(config.hourly_loss_pct));
+    setOperatingTempC(String(config.operating_temp_c));
+  }, [config]);
+
   const parseFinite = (raw: string): number | null => {
     if (raw.trim() === "") return null;
     const n = Number(raw);
@@ -69,12 +84,16 @@ export function StorageConfigForm({
     const temp = parseFinite(operatingTempC);
 
     if (cap === null || cap <= 0) next.capacity_kwh = "Must be > 0 kWh.";
-    if (initE === null || initE < 0) next.initial_energy_kwh = "Must be >= 0 kWh.";
+    if (initE === null || initE < 0) {
+      next.initial_energy_kwh = "Must be >= 0 kWh.";
+    } else if (cap !== null && initE > cap) {
+      next.initial_energy_kwh = "Initial energy cannot exceed storage capacity.";
+    }
     if (minS === null || minS < 0 || minS > 100) next.min_soc_pct = "Must be 0–100%.";
     if (maxS === null || maxS < 0 || maxS > 100) {
       next.max_soc_pct = "Must be 0–100%.";
-    } else if (minS !== null && minS > maxS) {
-      next.max_soc_pct = "Max SoC must be >= Min SoC.";
+    } else if (minS !== null && maxS <= minS) {
+      next.max_soc_pct = "Max SoC must be greater than Min SoC.";
     }
     if (maxC === null || maxC <= 0) next.max_charge_power_kw = "Must be > 0 kW.";
     if (maxD === null || maxD <= 0) next.max_discharge_power_kw = "Must be > 0 kW.";

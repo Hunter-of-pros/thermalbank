@@ -251,3 +251,98 @@ def test_demo_mutation_protection_rate_limit_and_timestep_guard(
     main._prune_expired_rate_buckets(time.monotonic() - 60.0)
     assert "198.51.100.99:/api/v1/simulation/run" not in main._RATE_BUCKETS
     main._RATE_BUCKETS.clear()
+
+
+def test_editable_production_mode_allows_crud_and_keeps_rate_limit_and_cors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DEMO_PROTECT_MUTATIONS", "false")
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "1")
+    main._RATE_BUCKETS.clear()
+
+    with TestClient(main.app) as client:
+        allowed_origin = "http://localhost:5173"
+
+        created = client.post(
+            "/api/v1/factories",
+            headers={"Origin": allowed_origin},
+            json={
+                "name": "Editable Mode Plant",
+                "factory_type": "cement",
+                "role": "producer",
+                "coordinates": {"x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+                "operating_schedule": {
+                    "start_hour": 0,
+                    "end_hour": 24,
+                    "days_per_week": 7,
+                    "capacity_factor": 1.0,
+                },
+            },
+        )
+        assert created.status_code == 201
+        assert created.headers.get("access-control-allow-origin") == allowed_origin
+        fid = created.json()["id"]
+
+        updated = client.put(
+            f"/api/v1/factories/{fid}",
+            headers={"Origin": allowed_origin},
+            json={"name": "Editable Mode Plant Updated"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["name"] == "Editable Mode Plant Updated"
+
+        deleted = client.delete(f"/api/v1/factories/{fid}", headers={"Origin": allowed_origin})
+        assert deleted.status_code == 204
+
+        # Rate limiter remains active in editable mode
+        first = client.post("/api/v1/simulation/run", json={})
+        assert first.status_code == 422
+        second = client.post("/api/v1/simulation/run", json={})
+        assert second.status_code == 429
+    main._RATE_BUCKETS.clear()
+
+
+def test_editable_production_mode_allows_crud_and_keeps_rate_limit_and_cors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DEMO_PROTECT_MUTATIONS", "false")
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "2")
+    main._RATE_BUCKETS.clear()
+
+    with TestClient(main.app) as client:
+        allowed_origin = "http://localhost:5173"
+
+        created = client.post(
+            "/api/v1/factories",
+            headers={"Origin": allowed_origin},
+            json={
+                "name": "Editable Mode Plant",
+                "factory_type": "cement",
+                "role": "producer",
+                "coordinates": {"x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+                "operating_schedule": {
+                    "start_hour": 0,
+                    "end_hour": 24,
+                    "days_per_week": 7,
+                    "capacity_factor": 1.0,
+                },
+            },
+        )
+        assert created.status_code == 201
+        assert created.headers.get("access-control-allow-origin") == allowed_origin
+        fid = created.json()["id"]
+
+        updated = client.put(
+            f"/api/v1/factories/{fid}",
+            headers={"Origin": allowed_origin},
+            json={"name": "Editable Mode Plant Updated"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["name"] == "Editable Mode Plant Updated"
+
+        deleted = client.delete(f"/api/v1/factories/{fid}", headers={"Origin": allowed_origin})
+        assert deleted.status_code == 204
+
+    main._RATE_BUCKETS.clear()

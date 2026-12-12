@@ -33,7 +33,7 @@ import type {
 } from "../types";
 
 const COLD_START_HINT =
-  "Unable to reach the ThermalBank backend right now (if deployed on Render free tier, the backend may take ~30–50s to wake from sleep). Please wait a moment and click Retry.";
+  "Unable to reach the ThermalBank backend right now (the serverless backend may still be initializing). Please wait a moment and click Retry.";
 
 const RETRYABLE_HTTP_STATUSES = new Set([502, 503, 504]);
 const REQUEST_TIMEOUT_MS = 45_000;
@@ -58,13 +58,26 @@ function normalizeErrorPayload(status: number, statusText: string, raw: unknown)
   }
   const obj = raw as Record<string, unknown>;
   if (typeof obj.message === "string" && obj.message.trim() !== "") {
+    const detailsObj =
+      typeof obj.details === "object" && obj.details !== null
+        ? (obj.details as Record<string, unknown>)
+        : null;
+    let displayMsg = `HTTP ${status}: ${obj.message}`;
+    if (detailsObj && Array.isArray(detailsObj.errors) && detailsObj.errors.length > 0) {
+      const firstErr = detailsObj.errors[0] as Record<string, unknown> | undefined;
+      if (firstErr && typeof firstErr.msg === "string") {
+        const loc = Array.isArray(firstErr.loc)
+          ? firstErr.loc.filter((part) => part !== "body").join(".")
+          : "";
+        displayMsg = loc
+          ? `HTTP ${status}: ${loc} — ${firstErr.msg}`
+          : `HTTP ${status}: ${firstErr.msg}`;
+      }
+    }
     return {
       error_code: typeof obj.error_code === "string" ? obj.error_code : "HTTP_ERROR",
-      message: `HTTP ${status}: ${obj.message}`,
-      details:
-        typeof obj.details === "object" && obj.details !== null
-          ? (obj.details as Record<string, unknown>)
-          : null,
+      message: displayMsg,
+      details: detailsObj,
     };
   }
   if (typeof obj.detail === "string" && obj.detail.trim() !== "") {

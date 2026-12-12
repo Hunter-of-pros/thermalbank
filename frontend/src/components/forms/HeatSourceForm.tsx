@@ -94,6 +94,8 @@ export function HeatSourceForm({
     }
     if (rp === null || rp < 0) {
       next.recoverable_power_kw = "Recoverable power is required and must be 0 kW or greater.";
+    } else if (tp !== null && rp > tp) {
+      next.recoverable_power_kw = "Recoverable power cannot exceed thermal power.";
     }
     if (temp === null || temp <= 0 || temp > 2000) {
       next.temperature_c = "Temperature is required and must be > 0 and ≤ 2000 °C.";

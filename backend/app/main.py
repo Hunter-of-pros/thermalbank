@@ -10,6 +10,7 @@ import threading
 import time
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -305,7 +306,7 @@ async def validation_exception_handler(_: Request, exc: RequestValidationError) 
         content={
             "error_code": "VALIDATION_ERROR",
             "message": "Request validation failed.",
-            "details": {"errors": exc.errors()},
+            "details": {"errors": jsonable_encoder(exc.errors())},
         },
     )
 

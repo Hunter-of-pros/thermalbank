@@ -85,5 +85,5 @@ Highlight that **every kWh is strictly accounted for** (`is_balanced: true`):
 | Symptom | Cause | Fast Fix |
 | --- | --- | --- |
 | Intermittent `502`/`503` or slow initial request | Vercel serverless cold start or transient upstream timeout | Wait a few seconds and click **Retry**; GET requests auto-retry cleanly |
-| `DEMO_MUTATION_DISABLED` (`403`) when trying to edit a factory | Public demo protection (`DEMO_PROTECT_MUTATIONS=true`) is active | Expected in public demo lock mode; Simulations, AI & Analytics remain enabled |
+| `DEMO_MUTATION_DISABLED` (`403`) when trying to edit a factory | Protected public-demo mode (`DEMO_PROTECT_MUTATIONS=true`) is enabled | Set `DEMO_PROTECT_MUTATIONS=false` (editable mode) in Vercel and redeploy, or send `X-Demo-Admin-Key`; Simulations, AI & Analytics remain enabled in both modes |
 | Venue internet fails completely | Network outage | Run **Local SQLite Offline Fallback** commands in Section 1 (`backend/thermalbank.db` works 100% offline) |

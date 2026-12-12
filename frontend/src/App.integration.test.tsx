@@ -72,4 +72,31 @@ describe("ThermalBank Frontend Integration & Resilience", () => {
       message: "HTTP 501: GET /factories scaffold stub.",
     } satisfies Partial<ApiClientError>);
   });
+
+  it("extracts specific field validation messages from FastAPI 422 details.errors", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error_code: "VALIDATION_ERROR",
+          message: "Request validation failed.",
+          details: {
+            errors: [
+              {
+                loc: ["body", "recoverable_power_kw"],
+                msg: "Value error, recoverable_power_kw cannot exceed thermal_power_kw",
+              },
+            ],
+          },
+        }),
+        { status: 422, statusText: "Unprocessable Entity" },
+      ),
+    );
+
+    await expect(thermalBankApi.getHealth()).rejects.toMatchObject({
+      name: "ApiClientError",
+      status: 422,
+      message:
+        "HTTP 422: recoverable_power_kw — Value error, recoverable_power_kw cannot exceed thermal_power_kw",
+    } satisfies Partial<ApiClientError>);
+  });
 });

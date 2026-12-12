@@ -48,8 +48,8 @@ In Vercel Project Settings (at the repository root `.` using [`vercel.json`](../
 - `ENVIRONMENT=production`
 - `AUTO_INIT_DB=false`
 - `AUTO_SEED_DEMO_DATA=false`
-- `DEMO_PROTECT_MUTATIONS=true`
-- `DEMO_ADMIN_KEY=<optional-secret-for-admin-header-override>`
+- `DEMO_PROTECT_MUTATIONS=false` *(editable mode enabled; set `true` to lock persistent writes)*
+- `DEMO_ADMIN_KEY=<optional-secret-for-admin-header-override-when-protected>`
 - `RATE_LIMIT_PER_MINUTE=60`
 - `TRUSTED_PROXY_HOPS=1`
 - `LOG_LEVEL=INFO`
@@ -60,10 +60,10 @@ In Vercel Project Settings (at the repository root `.` using [`vercel.json`](../
 - `REQUIRE_VITE_API_BASE_URL=true` *(aborts `vite build` immediately if `VITE_API_BASE_URL` is missing or blank)*
 - `VITE_USE_MOCK=false`
 
-#### Public Demo Mutation Lock (`DEMO_PROTECT_MUTATIONS`)
-- When `DEMO_PROTECT_MUTATIONS=true`, persistent configuration edits (`POST`/`PUT`/`DELETE` on `/api/v1/factories*`, `/api/v1/heat-sources*`, `/api/v1/heat-demands*`, `PUT /api/v1/storage/config`, and `PUT /api/v1/orc/config`) return HTTP `403` (`DEMO_MUTATION_DISABLED`) unless a matching `X-Demo-Admin-Key` header is sent.
-- Simulations (`POST /api/v1/simulation/run`, `/simulation/compare`), custom storage/ORC scenario simulations (`POST /api/v1/storage/simulate`, `/orc/simulate`), AI matching/optimization/forecasting/recommendations, read-only dashboard views, and the 3D Digital Twin remain enabled.
-- To temporarily permit persistent edits during a controlled demonstration, toggle `DEMO_PROTECT_MUTATIONS=false` in Vercel Environment Variables and trigger a redeploy (restore `true` afterward).
+#### Editable Mode vs. Protected Public-Demo Mode (`DEMO_PROTECT_MUTATIONS`)
+- **Editable Mode (`DEMO_PROTECT_MUTATIONS=false`, active configuration):** Allows full factory, heat-source, and heat-demand creation, updates, and deletion (`POST`/`PUT`/`DELETE` on `/api/v1/factories*`, `/api/v1/heat-sources*`, `/api/v1/heat-demands*`), plus singleton equipment configuration updates (`PUT /api/v1/storage/config`, `PUT /api/v1/orc/config`). Rate limiting, CORS, and Pydantic validation remain active.
+- **Protected Public-Demo Mode (`DEMO_PROTECT_MUTATIONS=true`):** Locks those persistent write routes (`HTTP 403 DEMO_MUTATION_DISABLED`) unless a matching `X-Demo-Admin-Key` header (`DEMO_ADMIN_KEY`) is supplied. Simulations (`POST /api/v1/simulation/run`, `/simulation/compare`), custom storage/ORC scenario runs (`POST /api/v1/storage/simulate`, `/orc/simulate`), AI matching/optimization/forecasting/recommendations, read-only dashboard views, and the 3D Digital Twin remain enabled in both modes.
+- Switching between modes in Vercel Environment Variables requires a redeploy (`vercel deploy --prod`) for serverless functions to pick up the updated setting.
 
 ### 5. Deploy to Vercel
 From the repository root (with Vercel CLI authenticated and linked):

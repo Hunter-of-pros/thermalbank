@@ -84,6 +84,64 @@ def test_factory_heat_source_and_demand_crud() -> None:
         assert hd_res.status_code == 201
         demand_id = hd_res.json()["id"]
 
+        # Update factory, heat source, heat demand
+        upd_fac = client.put(
+            f"/api/v1/factories/{factory_id}",
+            json={"name": "Updated Glassworks", "is_active": True},
+        )
+        assert upd_fac.status_code == 200
+        assert upd_fac.json()["name"] == "Updated Glassworks"
+
+        upd_hs = client.put(
+            f"/api/v1/heat-sources/{source_id}",
+            json={"recoverable_power_kw": 800.0},
+        )
+        assert upd_hs.status_code == 200
+        assert upd_hs.json()["recoverable_power_kw"] == 800.0
+
+        upd_hd = client.put(
+            f"/api/v1/heat-demands/{demand_id}",
+            json={"required_power_kw": 350.0},
+        )
+        assert upd_hd.status_code == 200
+        assert upd_hd.json()["required_power_kw"] == 350.0
+
+        # Invalid cross-field validation returns 422 instead of 500
+        bad_hs = client.post(
+            f"/api/v1/factories/{factory_id}/heat-sources",
+            json={
+                "name": "Invalid Exhaust",
+                "source_type": "kiln_exhaust",
+                "thermal_power_kw": 500.0,
+                "recoverable_power_kw": 700.0,
+                "temperature_c": 300.0,
+                "min_recoverable_temp_c": 120.0,
+            },
+        )
+        assert bad_hs.status_code == 422
+
+        # Storage & ORC config updates (restored afterward)
+        orig_storage = client.get("/api/v1/storage").json()
+        upd_storage = client.put(
+            "/api/v1/storage/config",
+            json={"name": "Temporary Edited Storage"},
+        )
+        assert upd_storage.status_code == 200
+        assert upd_storage.json()["name"] == "Temporary Edited Storage"
+        assert (
+            client.put("/api/v1/storage/config", json={"name": orig_storage["name"]}).status_code
+            == 200
+        )
+
+        orig_orc = client.get("/api/v1/orc/config").json()
+        upd_orc = client.put(
+            "/api/v1/orc/config",
+            json={"name": "Temporary Edited ORC"},
+        )
+        assert upd_orc.status_code == 200
+        assert upd_orc.json()["name"] == "Temporary Edited ORC"
+        assert client.put("/api/v1/orc/config", json={"name": orig_orc["name"]}).status_code == 200
+
         # Delete demand, source, factory
         assert client.delete(f"/api/v1/heat-demands/{demand_id}").status_code == 204
         assert client.delete(f"/api/v1/heat-sources/{source_id}").status_code == 204
