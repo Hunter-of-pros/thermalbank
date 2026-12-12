@@ -18,6 +18,8 @@ if str(_BACKEND_DIR) not in sys.path:
 from app.database.session import (  # noqa: E402
     Base,
     DATABASE_URL as DEFAULT_DATABASE_URL,
+    is_neon_pooled_url,
+    normalize_database_url,
     validate_postgres_schema,
 )
 from app.models import domain as _domain_models  # noqa: E401, E402
@@ -32,11 +34,7 @@ target_metadata = Base.metadata
 
 def _resolve_runtime_url() -> str:
     raw = os.getenv("DATABASE_URL") or config.get_main_option("sqlalchemy.url") or DEFAULT_DATABASE_URL
-    if raw.startswith("postgres://"):
-        return "postgresql+psycopg://" + raw[len("postgres://") :]
-    if raw.startswith("postgresql://"):
-        return "postgresql+psycopg://" + raw[len("postgresql://") :]
-    return raw
+    return normalize_database_url(raw)
 
 
 def _resolve_postgres_schema(url: str) -> str | None:
@@ -79,8 +77,11 @@ def run_migrations_online() -> None:
     connect_args: dict[str, object] = {}
     if is_sqlite:
         connect_args = {"check_same_thread": False}
-    elif schema:
-        connect_args = {"options": f"-c search_path={schema}"}
+    else:
+        if schema:
+            connect_args["options"] = f"-c search_path={schema}"
+        if is_neon_pooled_url(url):
+            connect_args["prepare_threshold"] = None
 
     connectable = engine_from_config(
         section,

@@ -49,25 +49,25 @@ DATABASE_URL=sqlite:///./thermalbank.db .venv/bin/alembic current
 
 ## 3. Managed Neon PostgreSQL Setup (Free-Tier Hosting, No Local Docker)
 
-1. In [Neon](https://neon.tech), create a project/database (PostgreSQL 16).
-2. In the Neon dashboard **Connection Details**, you will see two SSL-enabled connection strings (`?sslmode=require`):
-   - **Direct connection** (no `-pooler` in hostname): use this for running `alembic upgrade head` so DDL and migration locks bypass PgBouncer.
-   - **Pooled connection** (contains `-pooler` in hostname): ideal for the Render web service runtime (`DATABASE_URL` in Render env vars). Keep `POSTGRES_SCHEMA=public` so PgBouncer transaction pooling does not reject custom startup `search_path` options.
-3. Run schema migration **before** booting or exposing the web service:
+1. In [Neon](https://neon.tech), create a project and database (PostgreSQL 16).
+2. In the Neon dashboard **Connection Details**, select **Connection string** (copy the **raw URI only** starting with `postgresql://...` — do **not** copy the outer `psql '...'` shell command wrapper):
+   - **Direct connection** (no `-pooler` in hostname): use this for running `alembic upgrade head` and optional `python -m app.database.seed` so DDL and migration locks bypass PgBouncer.
+   - **Pooled connection** (hostname contains `-pooler`): use this for the Render backend runtime `DATABASE_URL` env var. Keep `POSTGRES_SCHEMA=public` so PgBouncer does not reject startup `search_path` options. ThermalBank automatically disables `psycopg` server-side prepared statements (`prepare_threshold=None`) when `-pooler` is detected in the hostname.
+   - Keep `sslmode=require` (and `channel_binding=require` if provided by Neon); leading/trailing whitespace is trimmed automatically and `postgres://` / `postgresql://` URLs are normalized to `postgresql+psycopg://`.
+   - **Security:** Never commit real Neon connection strings, hostnames, or passwords to Git, frontend `VITE_*` variables, documentation, or logs.
+3. Run schema migration **before** booting or exposing the web service (using your **Direct** Neon URL):
 
 ```bash
 cd backend
-DATABASE_URL="postgresql://<user>:<password>@<ep-direct-host>.aws.neon.tech/neondb?sslmode=require" \
+DATABASE_URL="postgresql://<user>:<password>@<ep-direct-host>.aws.neon.tech/<dbname>?sslmode=require" \
   .venv/bin/alembic upgrade head
 ```
 
-*(Both `postgres://...` and `postgresql://...` are normalized automatically to `postgresql+psycopg://...` without needing `psycopg2`.)*
-
-4. Only if provisioning a **public demo** environment that needs the simulated factories, seed explicitly once:
+4. Only if provisioning a **public demo** environment that needs the simulated factories, seed explicitly once (also using your **Direct** Neon URL):
 
 ```bash
 cd backend
-DATABASE_URL="postgresql://<user>:<password>@<ep-direct-host>.aws.neon.tech/neondb?sslmode=require" \
+DATABASE_URL="postgresql://<user>:<password>@<ep-direct-host>.aws.neon.tech/<dbname>?sslmode=require" \
   PYTHONPATH=. .venv/bin/python -m app.database.seed
 ```
 

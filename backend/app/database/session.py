@@ -3,6 +3,7 @@
 import os
 import re
 from collections.abc import Generator
+from urllib.parse import urlsplit
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -11,12 +12,22 @@ _SCHEMA_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def normalize_database_url(raw_url: str) -> str:
-    """Ensure PostgreSQL URLs use the installed psycopg v3 SQLAlchemy dialect."""
-    if raw_url.startswith("postgres://"):
-        return "postgresql+psycopg://" + raw_url[len("postgres://") :]
-    if raw_url.startswith("postgresql://"):
-        return "postgresql+psycopg://" + raw_url[len("postgresql://") :]
-    return raw_url
+    """Strip whitespace and normalize PostgreSQL URLs to the psycopg v3 dialect."""
+    cleaned = raw_url.strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+    if cleaned.startswith("postgresql://"):
+        return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+    return cleaned
+
+
+def is_neon_pooled_url(url: str) -> bool:
+    """Return True when the normalized PostgreSQL URL targets a Neon -pooler host."""
+    normalized = normalize_database_url(url)
+    if normalized.startswith("sqlite"):
+        return False
+    hostname = urlsplit(normalized).hostname or ""
+    return "-pooler" in hostname.lower()
 
 
 def validate_postgres_schema(schema_name: str) -> str:
@@ -29,7 +40,7 @@ def validate_postgres_schema(schema_name: str) -> str:
 
 def get_database_backend_name(url: str | None = None) -> str:
     """Return a credential-free database backend label for safe startup logs."""
-    target = url or DATABASE_URL
+    target = normalize_database_url(url or DATABASE_URL)
     if target.startswith("sqlite"):
         return "sqlite"
     if target.startswith("postgresql"):
@@ -37,24 +48,36 @@ def get_database_backend_name(url: str | None = None) -> str:
     return target.split(":", 1)[0]
 
 
-DATABASE_URL = normalize_database_url(
+def build_engine_config(
+    raw_url: str,
+    schema_name: str = "public",
+) -> tuple[str, dict[str, object], dict[str, object]]:
+    """Build normalized URL, dialect connect_args, and pool options for SQLAlchemy."""
+    url = normalize_database_url(raw_url)
+    schema = validate_postgres_schema(schema_name)
+    if url.startswith("sqlite"):
+        return url, {"check_same_thread": False}, {}
+
+    connect_args: dict[str, object] = {}
+    if schema and schema != "public":
+        connect_args["options"] = f"-c search_path={schema}"
+    if is_neon_pooled_url(url):
+        # Neon -pooler uses PgBouncer transaction pooling, which rejects psycopg v3
+        # automatic server-side prepared statements across pooled connections.
+        connect_args["prepare_threshold"] = None
+
+    return url, connect_args, {"pool_recycle": 300}
+
+
+DATABASE_URL, _connect_args, _engine_kwargs = build_engine_config(
     os.getenv(
         "DATABASE_URL",
         "postgresql+psycopg://thermalbank:thermalbank@localhost:5432/thermalbank",
-    )
+    ),
+    os.getenv("POSTGRES_SCHEMA", "public"),
 )
 POSTGRES_SCHEMA = validate_postgres_schema(os.getenv("POSTGRES_SCHEMA", "public"))
-
 _is_sqlite = DATABASE_URL.startswith("sqlite")
-if _is_sqlite:
-    _connect_args: dict[str, object] = {"check_same_thread": False}
-    _engine_kwargs: dict[str, object] = {}
-elif POSTGRES_SCHEMA and POSTGRES_SCHEMA != "public":
-    _connect_args = {"options": f"-c search_path={POSTGRES_SCHEMA}"}
-    _engine_kwargs = {"pool_recycle": 300}
-else:
-    _connect_args = {}
-    _engine_kwargs = {"pool_recycle": 300}
 
 engine = create_engine(
     DATABASE_URL,
