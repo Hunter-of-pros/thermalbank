@@ -6,7 +6,7 @@ This guide covers local SQLite development, managed PostgreSQL setup (without lo
 
 - `DATABASE_URL`:
   - Local SQLite: `sqlite:///./thermalbank.db`
-  - Managed PostgreSQL (Neon, Supabase, Render, RDS): `postgresql+psycopg://<user>:<password>@<host>:5432/<dbname>?sslmode=require`
+  - Managed PostgreSQL (Neon, Supabase, RDS): `postgresql+psycopg://<user>:<password>@<host>:5432/<dbname>?sslmode=require`
   - (`postgres://` and `postgresql://` URLs are normalized automatically to `postgresql+psycopg://` by `app.database.session.normalize_database_url`.)
 - `POSTGRES_SCHEMA` (optional, default `public`): target PostgreSQL schema identifier (`[A-Za-z_][A-Za-z0-9_]*`). Note that some PgBouncer transaction poolers ignore/reject custom `search_path` startup options; keep `public` when using a pooled free-tier endpoint.
 - `AUTO_INIT_DB`:
@@ -52,7 +52,7 @@ DATABASE_URL=sqlite:///./thermalbank.db .venv/bin/alembic current
 1. In [Neon](https://neon.tech), create a project and database (PostgreSQL 16).
 2. In the Neon dashboard **Connection Details**, select **Connection string** (copy the **raw URI only** starting with `postgresql://...` — do **not** copy the outer `psql '...'` shell command wrapper):
    - **Direct connection** (no `-pooler` in hostname): use this for running `alembic upgrade head` and optional `python -m app.database.seed` so DDL and migration locks bypass PgBouncer.
-   - **Pooled connection** (hostname contains `-pooler`): use this for the Render backend runtime `DATABASE_URL` env var. Keep `POSTGRES_SCHEMA=public` so PgBouncer does not reject startup `search_path` options. ThermalBank automatically disables `psycopg` server-side prepared statements (`prepare_threshold=None`) when `-pooler` is detected in the hostname.
+   - **Pooled connection** (hostname contains `-pooler`): use this for the Vercel serverless runtime `DATABASE_URL` env var. Keep `POSTGRES_SCHEMA=public` so PgBouncer does not reject startup `search_path` options. ThermalBank automatically disables `psycopg` server-side prepared statements (`prepare_threshold=None`) when `-pooler` is detected in the hostname.
    - Keep `sslmode=require` (and `channel_binding=require` if provided by Neon); leading/trailing whitespace is trimmed automatically and `postgres://` / `postgresql://` URLs are normalized to `postgresql+psycopg://`.
    - **Security:** Never commit real Neon connection strings, hostnames, or passwords to Git, frontend `VITE_*` variables, documentation, or logs.
 3. Run schema migration **before** booting or exposing the web service (using your **Direct** Neon URL):

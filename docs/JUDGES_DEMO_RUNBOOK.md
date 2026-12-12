@@ -6,15 +6,15 @@
 
 ## 1. Pre-Demo Preparation (2 Minutes Before Presenting)
 
-### If Using Cloud Deployment (Vercel + Render + Neon)
-1. **Wake the free-tier Render backend** 60 seconds before presenting so judges don't wait for a cold start:
+### If Using Cloud Deployment (Vercel + Neon)
+1. **Verify Vercel API & Neon connectivity** before presenting:
    ```bash
-   curl -s https://<your-render-service>.onrender.com/api/v1/health
+   curl -s https://thermalbank-kappa.vercel.app/api/v1/health
    ```
 2. Confirm `"status": "healthy"` and `"database": "connected"`.
 
 ### Local SQLite Offline Fallback (No Internet / Docker Needed)
-Use this immediately if venue Wi-Fi drops or Render/Neon is unavailable (`backend/thermalbank.db` already preserves your seeded database):
+Use this immediately if venue Wi-Fi drops or Vercel/Neon is unavailable (`backend/thermalbank.db` already preserves your seeded database):
 
 **Terminal 1 — Backend:**
 ```bash
@@ -35,14 +35,14 @@ npm run dev
 ---
 
 ## 2. Key Demo URLs
-- **Overview & Park Digital Twin:** `/` (`http://localhost:5173/` or `https://<vercel-app>/`)
+- **Overview & Park Digital Twin:** `/` (`http://localhost:5173/` or `https://thermalbank-kappa.vercel.app/`)
 - **Factories Registry:** `/factories`
 - **Simulation Runner & 3D Scene:** `/simulation`
 - **Thermal Storage Telemetry:** `/thermal-storage`
 - **ORC Electricity Generation:** `/orc-energy`
 - **AI Insights & Forecast:** `/ai-insights`
 - **Analytics & Comparison:** `/analytics`
-- **Live OpenAPI Docs:** `http://127.0.0.1:8000/api/v1/docs` (or `https://<render-app>/api/v1/docs`)
+- **Live OpenAPI Docs:** `http://127.0.0.1:8000/api/v1/docs` (or `https://thermalbank-kappa.vercel.app/api/v1/docs`)
 
 ---
 
@@ -84,6 +84,6 @@ Highlight that **every kWh is strictly accounted for** (`is_balanced: true`):
 
 | Symptom | Cause | Fast Fix |
 | --- | --- | --- |
-| *"Render service may be waking from sleep"* banner / 502/503 on first load | Render free tier spun down after 15 min idle | Wait ~35 seconds and click **Retry**; GET requests auto-retry cleanly |
+| Intermittent `502`/`503` or slow initial request | Vercel serverless cold start or transient upstream timeout | Wait a few seconds and click **Retry**; GET requests auto-retry cleanly |
 | `DEMO_MUTATION_DISABLED` (`403`) when trying to edit a factory | Public demo protection (`DEMO_PROTECT_MUTATIONS=true`) is active | Expected in public demo lock mode; Simulations, AI & Analytics remain enabled |
 | Venue internet fails completely | Network outage | Run **Local SQLite Offline Fallback** commands in Section 1 (`backend/thermalbank.db` works 100% offline) |
